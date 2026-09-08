@@ -1,9 +1,26 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.1
-// Minimal synchronous FP4 E2M1 MAC prototype.
-// Numerical semantics are intentionally isolated so the FP4 reference model
-// can be strengthened without changing the surrounding core interface.
+// Cosmos X1 v0.2
+// Bit-accurate, synthesizable FP4 E2M1 MAC prototype.
+//
+// FP4 encoding:
+//   [3]   sign
+//   [2:1] exponent
+//   [0]   mantissa
+//
+// Positive magnitude codebook:
+//   000 -> 0.0
+//   001 -> 0.5
+//   010 -> 1.0
+//   011 -> 1.5
+//   100 -> 2.0
+//   101 -> 3.0
+//   110 -> 4.0
+//   111 -> 6.0
+//
+// The accumulator is signed Q29.2: integer value / 4. A product of two
+// FP4 operands is therefore represented exactly as an integer number of
+// quarter-units. This module deliberately omits NaN/Inf and rounding modes.
 module cosmos_mac (
     input  logic        clk,
     input  logic        rst_n,
@@ -15,39 +32,51 @@ module cosmos_mac (
     output logic [31:0] acc_o
 );
 
-    function automatic real fp4_to_real(input logic [3:0] x);
-        logic sign;
-        logic [1:0] exp;
-        logic mant;
-        real value;
+    function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
         begin
-            sign = x[3];
-            exp  = x[2:1];
-            mant = x[0];
-
-            // E2M1 prototype encoding: bias 1, no NaN/Inf encoding.
-            // Zero is represented by exponent=0 and mantissa=0.
-            if ((exp == 2'b00) && (mant == 1'b0)) begin
-                value = 0.0;
-            end else begin
-                value = (1.0 + 0.5 * mant) * (2.0 ** ($itor(exp) - 1.0));
-            end
-
-            if (sign)
-                value = -value;
-
-            fp4_to_real = value;
+            case (mag)
+                3'b000: fp4_mag_half = 6'sd0;
+                3'b001: fp4_mag_half = 6'sd1;
+                3'b010: fp4_mag_half = 6'sd2;
+                3'b011: fp4_mag_half = 6'sd3;
+                3'b100: fp4_mag_half = 6'sd4;
+                3'b101: fp4_mag_half = 6'sd6;
+                3'b110: fp4_mag_half = 6'sd8;
+                3'b111: fp4_mag_half = 6'sd12;
+                default: fp4_mag_half = 6'sd0;
+            endcase
         end
     endfunction
 
-    function automatic logic [31:0] fp4_product_fixed(input logic [3:0] a, input logic [3:0] b);
-        real p;
+    function automatic signed [11:0] fp4_product_q2(
+        input logic [3:0] a,
+        input logic [3:0] b
+    );
+        logic signed [5:0] am;
+        logic signed [5:0] bm;
+        logic signed [5:0] as;
+        logic signed [5:0] bs;
+        logic signed [11:0] product;
         begin
-            p = fp4_to_real(a) * fp4_to_real(b);
-            // v0.1 uses a signed Q16.16 accumulator representation.
-            fp4_product_fixed = $rtoi(p * 65536.0);
+            am = fp4_mag_half(a[2:0]);
+            bm = fp4_mag_half(b[2:0]);
+            as = a[3] ? -6'sd1 : 6'sd1;
+            bs = b[3] ? -6'sd1 : 6'sd1;
+            product = am * bm;
+            if (a[2:0] == 3'b000 || b[2:0] == 3'b000)
+                fp4_product_q2 = 12'sd0;
+            else
+                fp4_product_q2 = product * as * bs;
         end
     endfunction
+
+    logic signed [31:0] product_q2;
+    logic signed [31:0] acc_signed;
+
+    always_comb begin
+        product_q2 = {{20{fp4_product_q2(a_i, b_i)[11]}}, fp4_product_q2(a_i, b_i)};
+        acc_signed = $signed(acc_i);
+    end
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
@@ -56,7 +85,7 @@ module cosmos_mac (
         end else begin
             valid_o <= valid_i;
             if (valid_i)
-                acc_o <= acc_i + fp4_product_fixed(a_i, b_i);
+                acc_o <= acc_signed + product_q2;
         end
     end
 
