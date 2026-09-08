@@ -1,0 +1,27 @@
+name: Cosmos X1 verification
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Run FP4 reference tests
+        run: python sim/test_fp4.py
+
+  rtl-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+      - name: Lint FP4 MAC
+        run: verilator --lint-only --language 1800-2012 rtl/core/cosmos_mac.sv
+      - name: Lint systolic array
+        run: verilator --lint-only --language 1800-2012 rtl/systolic/cosmos_systolic_32x32.sv
