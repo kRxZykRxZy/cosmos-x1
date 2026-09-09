@@ -13,9 +13,11 @@ jobs:
         with:
           python-version: '3.x'
       - name: Run FP4 reference tests
-        run: python sim/test_fp4.py
+        run: python sim/testbenches/test_fp4.py
+      - name: Run performance model
+        run: python sim/performance/cosmos_performance_model.py
 
-  rtl-lint:
+  rtl-verification:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,3 +27,17 @@ jobs:
         run: verilator --lint-only --language 1800-2012 rtl/core/cosmos_mac.sv
       - name: Lint systolic array
         run: verilator --lint-only --language 1800-2012 rtl/systolic/cosmos_systolic_32x32.sv
+      - name: Exhaustive MAC simulation
+        run: verilator --binary --timing --top-module tb_cosmos_mac_exhaustive rtl/core/cosmos_mac.sv sim/testbenches/tb_cosmos_mac_exhaustive.sv && ./obj_dir/Vtb_cosmos_mac_exhaustive
+      - name: Full 32x32 GEMM simulation
+        run: verilator --binary --timing --top-module tb_systolic_gemm32 rtl/systolic/cosmos_systolic_32x32.sv sim/testbenches/tb_systolic_gemm32.sv && ./obj_dir/Vtb_systolic_gemm32
+      - name: End-to-end core simulation
+        run: >-
+          verilator --binary --timing --top-module tb_cosmos_core_gemm32
+          rtl/core/cosmos_core.sv
+          rtl/memory/cosmos_memory_subsystem.sv
+          rtl/memory/cosmos_core_sram.sv
+          rtl/memory/cosmos_cluster_sram.sv
+          rtl/systolic/cosmos_systolic_32x32.sv
+          sim/testbenches/tb_cosmos_core_gemm32.sv
+          && ./obj_dir/Vtb_cosmos_core_gemm32
