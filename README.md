@@ -14,6 +14,7 @@ Cosmos X1 is a research architecture for a massively parallel AI accelerator cen
 |---|---:|
 | Peak FP4 compute | ≈1 EFLOPS |
 | Clock | 2.0 GHz |
+| Target process | 2 nm-class GAA nanosheet |
 | Super-clusters | 32 |
 | Cores | 262,144 |
 | MACs/core | 1,024 |
@@ -21,7 +22,10 @@ Cosmos X1 is a research architecture for a massively parallel AI accelerator cen
 | Theoretical peak from core count | 1.073741824 EFLOPS |
 | Aggregate internal bandwidth target | ≥32 PB/s |
 | Sustained performance target | 800 PFLOPS |
+| Preliminary package power planning range | 400–700 W |
 | System power target | 1.2 MW |
+
+The 2 nm / 2 GHz combination is an implementation target. The 400–700 W figure is a provisional package-level engineering range for early power and thermal planning, not a measured silicon result.
 
 ## Repository structure
 
@@ -48,6 +52,13 @@ Cosmos X1 is developed bottom-up:
 6. Build a small cluster and verify scaling behavior.
 7. Project the verified tile architecture to the 32-super-cluster system.
 8. Develop compiler, workload mapping, physical-design, power, and thermal models.
+9. Evaluate the 2 nm-class GAA implementation target, including timing, voltage, leakage, power density, and cooling requirements.
+
+## Physical implementation target
+
+The current physical-design concept targets a **2 nm-class GAA nanosheet process at 2.0 GHz**. GAA nanosheet technology is expected to improve electrostatic control and leakage characteristics versus older transistor architectures, but actual voltage, leakage, timing, yield, and power depend on the selected foundry process and implementation.
+
+For early planning, a **400–700 W package-level power range** is used as an engineering assumption. At this power class, data-center liquid cooling is a plausible thermal solution, but final feasibility requires package, cold-plate, hotspot, coolant, and rack-level thermal analysis.
 
 ## Important terminology
 
