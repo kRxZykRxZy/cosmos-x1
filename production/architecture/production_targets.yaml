@@ -1,0 +1,36 @@
+project: cosmos-x1
+phase: 11
+status: architectural-targets
+compute:
+  super_clusters: 32
+  cores_per_super_cluster: 8192
+  total_cores: 262144
+  macs_per_core: 1024
+  total_macs: 268435456
+  clock_hz_target: 2000000000
+  peak_ops_per_second_calculated: 1073741824000000000
+memory:
+  aggregate_local_bandwidth_gbps_calculated: 33554432
+  external_memory: TBD
+  hbm: candidate
+package:
+  topology: TBD
+  multi_die: evaluate
+  interposer: TBD
+power:
+  system_power_w_target: 1200000
+thermal:
+  cooling: evaluate
+  microfluidic: proposed_experimental
+reliability:
+  ecc: TBD
+  dft: TBD
+security:
+  secure_boot: TBD
+  signed_firmware: TBD
+production:
+  process_node: TBD
+  pdk: TBD
+  yield_target: TBD
+
+# Values marked calculated/target/TBD must not be represented as measured silicon data.
