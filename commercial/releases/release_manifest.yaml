@@ -1,0 +1,43 @@
+project: cosmos-x1
+phase: 12
+release_version: TBD
+git_commit: TBD
+release_date: TBD
+classification: controlled
+
+artifacts:
+  executive_summary: TBD
+  architecture: TBD
+  rtl: TBD
+  verification: TBD
+  fpga: TBD
+  benchmarks: TBD
+  asic_ppa: TBD
+  physical_design: TBD
+  silicon: TBD
+  production_architecture: TBD
+  ip_register: TBD
+
+checksums:
+  algorithm: SHA-256
+  manifest: TBD
+
+evidence:
+  theoretical_targets: documented
+  measured_results: TBD
+  silicon_results: TBD
+
+legal:
+  ownership_review: TBD
+  third_party_review: TBD
+  patent_counsel_review: TBD
+  nda_status: TBD
+
+commercial:
+  engagement_type: TBD
+  license_scope: TBD
+  exclusivity: TBD
+  royalty: TBD
+  milestones: TBD
+
+# Template only. Replace every TBD with controlled release metadata before use.
