@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.5
+// Cosmos X1 v0.6
 // Cosmos Core integration wrapper.
 //
 // Integrates the 32x32 FP4 systolic array with the concrete architectural
@@ -19,7 +19,6 @@ module cosmos_core #(
     input  logic [N*4-1:0] a_in,
     input  logic [N*4-1:0] b_in,
 
-    // Core-local SRAM interface.
     input  logic core_sram_rd_en_i,
     input  logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i,
     output logic [255:0] core_sram_rd_data_o,
@@ -28,7 +27,6 @@ module cosmos_core #(
     input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_wr_addr_i,
     input logic [255:0] core_sram_wr_data_i,
 
-    // Super-Cluster SRAM access port.
     input  logic cluster_sram_rd_en_i,
     input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_rd_addr_i,
     output logic [255:0] cluster_sram_rd_data_o,
@@ -44,10 +42,14 @@ module cosmos_core #(
     output logic [N*N*32-1:0] c_out
 );
 
-    logic array_valid;
     logic array_done;
     logic [63:0] cycle_count;
     logic [63:0] mac_count;
+
+    // The tile scheduler owns valid_i. Connecting start_i directly avoids
+    // introducing an unnecessary one-cycle bubble and makes the core wrapper
+    // a faithful interface to the systolic stream.
+    wire array_valid = start_i;
 
     cosmos_memory_subsystem #(
         .ADDR_W(32),
@@ -86,14 +88,12 @@ module cosmos_core #(
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            array_valid <= 1'b0;
             busy_o <= 1'b0;
             done_o <= 1'b0;
             cycle_count <= 64'd0;
             mac_count <= 64'd0;
         end else begin
             done_o <= array_done;
-            array_valid <= start_i;
 
             if (start_i)
                 busy_o <= 1'b1;
@@ -103,7 +103,7 @@ module cosmos_core #(
             if (busy_o)
                 cycle_count <= cycle_count + 64'd1;
 
-            if (array_valid)
+            if (start_i)
                 mac_count <= mac_count + N*N;
         end
     end
