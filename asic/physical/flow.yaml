@@ -1,0 +1,40 @@
+# PDK-portable physical-design configuration template.
+# This file intentionally contains no fabricated process-specific values.
+
+project: cosmos-x1
+phase: 7
+
+# Replace these fields when a real PDK is selected.
+pdk:
+  name: TBD
+  version: TBD
+  node: TBD
+  corner: TBD
+  voltage_v: TBD
+  temperature_c: TBD
+
+clock:
+  name: cosmos_clk
+  target_period_ns: 0.500
+  target_frequency_ghz: 2.0
+
+implementation:
+  top: cosmos_core
+  utilization_target: TBD
+  core_aspect_ratio: TBD
+  routing_layers: TBD
+  clock_layers: TBD
+  power_strategy: TBD
+
+signoff:
+  drc: required
+  lvs: required
+  erc: required
+  antenna: required
+  density: required
+  sta: required
+  ir_drop: required
+  electromigration: required
+
+# No result is valid until the TBD fields are replaced with real technology
+# data and the complete flow has actually run.
