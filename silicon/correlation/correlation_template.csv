@@ -1,0 +1,8 @@
+metric,rtl,fpga,post_layout,silicon,status,notes
+fp4_correctness,,,,,,
+clock_frequency_hz,,,,,,
+mac_per_second,,,,,,
+ops_per_second,,,,,,
+power_w,,,,,,
+temperature_c,,,,,,
+utilization,,,,,,
