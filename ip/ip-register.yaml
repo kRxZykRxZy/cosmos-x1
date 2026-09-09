@@ -1,0 +1,50 @@
+# Cosmos X1 IP inventory template.
+# Populate each entry from the actual engineering record.
+
+project: cosmos-x1
+version: 0.1
+
+items:
+  - id: CX1-ARCH-001
+    category: architecture
+    title: Cosmos X1 system architecture
+    repository_paths: []
+    first_recorded: TBD
+    contributors: []
+    disclosure_status: confidential
+    protection_route: TBD
+
+  - id: CX1-NUM-001
+    category: numerical-format
+    title: Cosmos FP4 E2M1 v0.2
+    repository_paths:
+      - sim/reference_model/fp4.py
+      - rtl/core/cosmos_mac.sv
+    first_recorded: TBD
+    contributors: []
+    disclosure_status: confidential
+    protection_route: TBD
+
+  - id: CX1-DATA-001
+    category: dataflow
+    title: Deterministic dataflow and systolic execution
+    repository_paths:
+      - rtl/systolic/cosmos_systolic_32x32.sv
+      - docs/10-programming-model.md
+    first_recorded: TBD
+    contributors: []
+    disclosure_status: confidential
+    protection_route: TBD
+
+  - id: CX1-PIM-001
+    category: memory
+    title: Processing-in-memory architecture
+    repository_paths:
+      - docs/03-pim.md
+    first_recorded: TBD
+    contributors: []
+    disclosure_status: confidential
+    protection_route: TBD
+
+# This register is an engineering inventory, not a legal determination of
+# ownership, novelty, inventorship or patentability.
