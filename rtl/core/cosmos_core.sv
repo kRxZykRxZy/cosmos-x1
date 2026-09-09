@@ -1,15 +1,16 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.4
+// Cosmos X1 v0.5
 // Cosmos Core integration wrapper.
 //
-// One core contains a 32x32 FP4 systolic array (1024 MAC PEs), a small
-// synchronous local scratchpad model, deterministic start/done control,
-// and lightweight performance counters. The scratchpad is a simulation /
-// architectural model until a physical SRAM macro is selected.
+// Integrates the 32x32 FP4 systolic array with the concrete architectural
+// memory hierarchy: 256 KiB core-local SRAM plus a 64 MiB Super-Cluster SRAM
+// access port. Memory blocks remain technology-independent RTL models until
+// physical SRAM macros are selected.
 module cosmos_core #(
     parameter int N = 32,
-    parameter int SCRATCH_WORDS = 1024
+    parameter int CORE_SRAM_DEPTH = 8192,
+    parameter int CLUSTER_SRAM_DEPTH = 262144
 ) (
     input  logic clk,
     input  logic rst_n,
@@ -17,10 +18,25 @@ module cosmos_core #(
     input  logic clear_acc_i,
     input  logic [N*4-1:0] a_in,
     input  logic [N*4-1:0] b_in,
-    input  logic scratch_we_i,
-    input  logic [$clog2(SCRATCH_WORDS)-1:0] scratch_addr_i,
-    input  logic [31:0] scratch_wdata_i,
-    output logic [31:0] scratch_rdata_o,
+
+    // Core-local SRAM interface.
+    input  logic core_sram_rd_en_i,
+    input  logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i,
+    output logic [255:0] core_sram_rd_data_o,
+    output logic core_sram_rd_valid_o,
+    input  logic core_sram_wr_en_i,
+    input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_wr_addr_i,
+    input logic [255:0] core_sram_wr_data_i,
+
+    // Super-Cluster SRAM access port.
+    input  logic cluster_sram_rd_en_i,
+    input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_rd_addr_i,
+    output logic [255:0] cluster_sram_rd_data_o,
+    output logic cluster_sram_rd_valid_o,
+    input logic cluster_sram_wr_en_i,
+    input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_wr_addr_i,
+    input logic [255:0] cluster_sram_wr_data_i,
+
     output logic busy_o,
     output logic done_o,
     output logic [63:0] cycles_o,
@@ -28,14 +44,34 @@ module cosmos_core #(
     output logic [N*N*32-1:0] c_out
 );
 
-    localparam int AW = $clog2(SCRATCH_WORDS);
-
-    logic [31:0] scratchpad [0:SCRATCH_WORDS-1];
     logic array_valid;
     logic array_done;
-
     logic [63:0] cycle_count;
     logic [63:0] mac_count;
+
+    cosmos_memory_subsystem #(
+        .ADDR_W(32),
+        .DATA_W(256),
+        .CORE_SRAM_DEPTH(CORE_SRAM_DEPTH),
+        .CLUSTER_SRAM_DEPTH(CLUSTER_SRAM_DEPTH)
+    ) u_memory (
+        .clk(clk),
+        .rst_n(rst_n),
+        .core_rd_en(core_sram_rd_en_i),
+        .core_rd_addr(core_sram_rd_addr_i),
+        .core_rd_data(core_sram_rd_data_o),
+        .core_rd_valid(core_sram_rd_valid_o),
+        .core_wr_en(core_sram_wr_en_i),
+        .core_wr_addr(core_sram_wr_addr_i),
+        .core_wr_data(core_sram_wr_data_i),
+        .cluster_rd_en(cluster_sram_rd_en_i),
+        .cluster_rd_addr(cluster_sram_rd_addr_i),
+        .cluster_rd_data(cluster_sram_rd_data_o),
+        .cluster_rd_valid(cluster_sram_rd_valid_o),
+        .cluster_wr_en(cluster_sram_wr_en_i),
+        .cluster_wr_addr(cluster_sram_wr_addr_i),
+        .cluster_wr_data(cluster_sram_wr_data_i)
+    );
 
     cosmos_systolic_32x32 #(.N(N)) u_systolic (
         .clk(clk),
@@ -48,7 +84,6 @@ module cosmos_core #(
         .valid_o(array_done)
     );
 
-    integer i;
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             array_valid <= 1'b0;
@@ -56,9 +91,6 @@ module cosmos_core #(
             done_o <= 1'b0;
             cycle_count <= 64'd0;
             mac_count <= 64'd0;
-            scratch_rdata_o <= 32'd0;
-            for (i = 0; i < SCRATCH_WORDS; i = i + 1)
-                scratchpad[i] <= 32'd0;
         end else begin
             done_o <= array_done;
             array_valid <= start_i;
@@ -71,14 +103,8 @@ module cosmos_core #(
             if (busy_o)
                 cycle_count <= cycle_count + 64'd1;
 
-            // One valid wavefront advances 1024 MAC PEs.
             if (array_valid)
                 mac_count <= mac_count + N*N;
-
-            if (scratch_we_i)
-                scratchpad[scratch_addr_i] <= scratch_wdata_i;
-            else
-                scratch_rdata_o <= scratchpad[scratch_addr_i];
         end
     end
 
