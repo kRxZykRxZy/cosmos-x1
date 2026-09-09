@@ -1,0 +1,39 @@
+# Template only. Populate from an actual final physical-design run.
+release:
+  project: cosmos-x1
+  version: TBD
+  top_cell: TBD
+  git_commit: TBD
+
+technology:
+  pdk: TBD
+  pdk_version: TBD
+  process_node: TBD
+  standard_cell_library: TBD
+  sram_library: TBD
+
+physical_design:
+  tool: TBD
+  tool_version: TBD
+  database_revision: TBD
+  clock_period_ns: 0.500
+
+signoff:
+  drc: TBD
+  lvs: TBD
+  erc: TBD
+  antenna: TBD
+  density: TBD
+  setup_sta: TBD
+  hold_sta: TBD
+  ir_drop: TBD
+  electromigration: TBD
+
+artifacts:
+  gdsii: TBD
+  oasis: TBD
+  final_netlist: TBD
+  checksums: TBD
+
+# This manifest is not a signoff result until all TBD fields are populated
+# from the same frozen implementation and independently checked.
