@@ -2,25 +2,6 @@
 
 // Cosmos X1 v0.2
 // Bit-accurate, synthesizable FP4 E2M1 MAC prototype.
-//
-// FP4 encoding:
-//   [3]   sign
-//   [2:1] exponent
-//   [0]   mantissa
-//
-// Positive magnitude codebook:
-//   000 -> 0.0
-//   001 -> 0.5
-//   010 -> 1.0
-//   011 -> 1.5
-//   100 -> 2.0
-//   101 -> 3.0
-//   110 -> 4.0
-//   111 -> 6.0
-//
-// The accumulator is signed Q29.2: integer value / 4. A product of two
-// FP4 operands is therefore represented exactly as an integer number of
-// quarter-units. This module deliberately omits NaN/Inf and rounding modes.
 module cosmos_mac (
     input  logic        clk,
     input  logic        rst_n,
@@ -70,11 +51,16 @@ module cosmos_mac (
         end
     endfunction
 
+    logic signed [11:0] product_small_q2;
     logic signed [31:0] product_q2;
     logic signed [31:0] acc_signed;
 
     always_comb begin
-        product_q2 = {{20{fp4_product_q2(a_i, b_i)[11]}}, fp4_product_q2(a_i, b_i)};
+        // Keep the function result in a named temporary for broad simulator
+        // compatibility; some Verilog/SystemVerilog tools reject a bit-select
+        // directly on a function call.
+        product_small_q2 = fp4_product_q2(a_i, b_i);
+        product_q2 = {{20{product_small_q2[11]}}, product_small_q2};
         acc_signed = $signed(acc_i);
     end
 
