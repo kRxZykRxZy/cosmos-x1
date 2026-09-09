@@ -1,8 +1,9 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.3
-// 32x32 output-stationary FP4 E2M1 systolic array.
-// Boundary inputs are expected to be wavefront-skewed by the tile scheduler.
+// Cosmos X1 v0.4
+// Parameterized output-stationary FP4 E2M1 systolic array.
+// Boundary inputs are wavefront-skewed by the tile scheduler:
+// A[r][k] is presented at t=k+r and B[k][c] at t=k+c.
 module cosmos_systolic_32x32 #(
     parameter int N = 32
 ) (
@@ -18,8 +19,9 @@ module cosmos_systolic_32x32 #(
 
     logic [3:0] a_pipe [0:N-1][0:N-1];
     logic [3:0] b_pipe [0:N-1][0:N-1];
+    logic       a_valid_pipe [0:N-1][0:N-1];
+    logic       b_valid_pipe [0:N-1][0:N-1];
     logic signed [31:0] acc [0:N-1][0:N-1];
-    logic valid_pipe [0:N-1][0:N-1];
 
     function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
         case (mag)
@@ -54,29 +56,45 @@ module cosmos_systolic_32x32 #(
                     if (!rst_n) begin
                         a_pipe[r][c] <= 4'b0;
                         b_pipe[r][c] <= 4'b0;
+                        a_valid_pipe[r][c] <= 1'b0;
+                        b_valid_pipe[r][c] <= 1'b0;
                         acc[r][c] <= 32'sd0;
-                        valid_pipe[r][c] <= 1'b0;
                     end else begin
-                        valid_pipe[r][c] <= valid_i;
                         if (clear_acc_i)
                             acc[r][c] <= 32'sd0;
-                        else if (valid_pipe[r][c])
+                        else if (a_valid_pipe[r][c] && b_valid_pipe[r][c])
                             acc[r][c] <= acc[r][c] + {{20{fp4_mul_q2(a_pipe[r][c], b_pipe[r][c])[11]}}, fp4_mul_q2(a_pipe[r][c], b_pipe[r][c])};
 
-                        if (c == 0)
+                        if (c == 0) begin
                             a_pipe[r][c] <= a_in[r*4 +: 4];
-                        else
+                            a_valid_pipe[r][c] <= valid_i;
+                        end else begin
                             a_pipe[r][c] <= a_pipe[r][c-1];
+                            a_valid_pipe[r][c] <= a_valid_pipe[r][c-1];
+                        end
 
-                        if (r == 0)
+                        if (r == 0) begin
                             b_pipe[r][c] <= b_in[c*4 +: 4];
-                        else
+                            b_valid_pipe[r][c] <= valid_i;
+                        end else begin
                             b_pipe[r][c] <= b_pipe[r-1][c];
+                            b_valid_pipe[r][c] <= b_valid_pipe[r-1][c];
+                        end
                     end
                 end
             end
         end
     endgenerate
+
+    // Assert completion on the cycle in which the bottom-right PE consumes
+    // its final valid A/B pair. This is one cycle after the corresponding
+    // boundary samples were launched, matching the registered accumulator.
+    always_ff @(posedge clk) begin
+        if (!rst_n)
+            valid_o <= 1'b0;
+        else
+            valid_o <= a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1];
+    end
 
     integer ro, co;
     always_comb begin
@@ -84,7 +102,6 @@ module cosmos_systolic_32x32 #(
         for (ro = 0; ro < N; ro = ro + 1)
             for (co = 0; co < N; co = co + 1)
                 c_out[(ro*N+co)*32 +: 32] = acc[ro][co];
-        valid_o = valid_pipe[N-1][N-1];
     end
 
 endmodule
