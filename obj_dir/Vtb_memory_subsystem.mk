@@ -4,7 +4,7 @@
 # Execute this makefile from the object directory:
 #    make -f Vtb_memory_subsystem.mk
 
-default: cosmos_memory_test
+default: libVtb_memory_subsystem
 
 ### Constants...
 # Perl executable (from $PERL, defaults to 'perl' if not set)
@@ -54,12 +54,8 @@ include Vtb_memory_subsystem_classes.mk
 # Include global rules
 include $(VERILATOR_ROOT)/include/verilated.mk
 
-### Executable rules... (from --exe)
-VPATH += $(VM_USER_DIR)
-
-
-### Link rules... (from --exe)
-cosmos_memory_test: $(VK_USER_OBJS) $(VK_GLOBAL_OBJS) $(VM_PREFIX)__ALL.a
-	$(LINK) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) $(LIBS) $(SC_LIBS) -o $@
-
+### Library rules (default lib mode)
+libVtb_memory_subsystem.a: $(VK_OBJS) $(VK_USER_OBJS) $(VM_HIER_LIBS)
+libverilated.a: $(VK_GLOBAL_OBJS)
+libVtb_memory_subsystem: libVtb_memory_subsystem.a libverilated.a $(VM_PREFIX)__ALL.a
 # Verilated -*- Makefile -*-
