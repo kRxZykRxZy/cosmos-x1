@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cosmos X1 Benchmark Result",
+  "type": "object",
+  "required": ["commit", "workload", "correctness", "cycles", "macs", "clock_hz", "measured"],
+  "properties": {
+    "commit": {"type": "string"},
+    "workload": {"type": "string"},
+    "dimensions": {"type": "string"},
+    "correctness": {"type": "boolean"},
+    "cycles": {"type": "integer", "minimum": 0},
+    "macs": {"type": "integer", "minimum": 0},
+    "clock_hz": {"type": "number", "exclusiveMinimum": 0},
+    "measured": {"type": "boolean"},
+    "ops_per_second": {"type": "number", "minimum": 0},
+    "macs_per_second": {"type": "number", "minimum": 0},
+    "power_w": {"type": ["number", "null"], "minimum": 0},
+    "tool_version": {"type": ["string", "null"]},
+    "device": {"type": ["string", "null"]},
+    "seed": {"type": ["integer", "null"]}
+  }
+}
