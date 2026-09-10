@@ -98,6 +98,11 @@ module tb_core_perf;
         @(negedge clk);
         clear_acc_i = 1'b0;
 
+        // Give the synchronous accumulator one clean cycle after clear before
+        // the first valid wavefront. This prevents the clear transaction and
+        // the first launched MAC from sharing a boundary in the simulation.
+        @(posedge clk);
+
         // 2N-1 wavefront cycles. start_i is the core's tile-valid input.
         for (t = 0; t < (2*N-1); t = t + 1) begin
             a_in = '0;
