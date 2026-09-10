@@ -121,10 +121,10 @@ module tb_core_perf;
         a_in = '0;
         b_in = '0;
 
-        // The last wavefront is launched on the final loop edge, but for
-        // C[31][31] the corresponding A/B pair is consumed one edge later.
-        // Drain the complete systolic pipeline before checking c_out.
-        repeat (3) @(posedge clk);
+        // The bottom-right PE consumes the final k=31 pair 31 cycles after
+        // the final boundary wavefront launch. The core then registers that
+        // completion signal for one additional cycle.
+        repeat (N + 1) @(posedge clk);
         #0.01;
 
         if (!done_o)
