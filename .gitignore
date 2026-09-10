@@ -1,0 +1,14 @@
+# Verilator / C++ build artifacts
+*.o
+*.cpp
+*.exe
+obj_dir/
+obj_core_perf/
+
+# General build output
+build/
+
+# Simulation generated files
+*.vcd
+*.fst
+*.log
