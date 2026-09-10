@@ -131,6 +131,10 @@ module tb_core_perf;
         if (!done_o)
             $fatal(1, "Core completion timeout");
 
+        // done_o is a registered wrapper signal. Wait one additional edge so
+        // the final accumulator update is committed before sampling c_out.
+        @(posedge clk);
+
         // Reuse the independent FP4 reference for every result.
         for (r = 0; r < N; r = r + 1) begin
             for (c = 0; c < N; c = c + 1) begin
