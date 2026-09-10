@@ -82,7 +82,7 @@ module tb_core_perf;
     real utilization_pct;
 
     initial begin
-        // Deterministic operands matching the proven systolic GEMM schedule.
+        // Deterministic operands matching the systolic GEMM schedule.
         for (r = 0; r < N; r = r + 1)
             for (c = 0; c < N; c = c + 1) begin
                 A[r][c] = pattern_fp4(r + 3*c);
@@ -99,8 +99,7 @@ module tb_core_perf;
         clear_acc_i = 1'b0;
 
         // Give the synchronous accumulator one clean cycle after clear before
-        // the first valid wavefront. This prevents the clear transaction and
-        // the first launched MAC from sharing a boundary in the simulation.
+        // the first valid wavefront.
         @(posedge clk);
 
         // 2N-1 wavefront cycles. start_i is the core's tile-valid input.
@@ -122,18 +121,14 @@ module tb_core_perf;
         a_in = '0;
         b_in = '0;
 
-        wait_cycles = 0;
-        while (!done_o && wait_cycles < (4*N)) begin
-            @(posedge clk);
-            wait_cycles = wait_cycles + 1;
-        end
+        // The last wavefront is launched on the final loop edge, but for
+        // C[31][31] the corresponding A/B pair is consumed one edge later.
+        // Drain the complete systolic pipeline before checking c_out.
+        repeat (3) @(posedge clk);
+        #0.01;
 
         if (!done_o)
-            $fatal(1, "Core completion timeout");
-
-        // done_o is a registered wrapper signal. Wait one additional edge so
-        // the final accumulator update is committed before sampling c_out.
-        @(posedge clk);
+            $fatal(1, "Core completion signal missing after pipeline drain");
 
         // Reuse the independent FP4 reference for every result.
         for (r = 0; r < N; r = r + 1) begin
