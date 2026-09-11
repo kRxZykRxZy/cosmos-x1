@@ -8,6 +8,7 @@ module tb_core_perf;
     localparam int CORE_SRAM_DEPTH = 8192;
     localparam int CLUSTER_SRAM_DEPTH = 262144;
     localparam longint unsigned FREQ_HZ = 2_000_000_000;
+    localparam int COMPLETION_TIMEOUT = 2*N + 8;
 
     logic clk = 1'b0;
     logic rst_n = 1'b0;
@@ -121,14 +122,20 @@ module tb_core_perf;
         a_in = '0;
         b_in = '0;
 
-        // The bottom-right PE consumes the final k=31 pair 31 cycles after
-        // the final boundary wavefront launch. The core then registers that
-        // completion signal for one additional cycle.
-        repeat (N + 1) @(posedge clk);
+        // The boundary schedule is already skewed so the final wavefront
+        // reaches the bottom-right PE at the end of the 2N-1 launch window.
+        // cosmos_systolic_32x32 then registers valid_o, and cosmos_core
+        // registers that into done_o one cycle later. Do not wait N extra
+        // cycles here: that misses the one-cycle completion pulse entirely.
+        wait_cycles = 0;
+        while (!done_o && wait_cycles < COMPLETION_TIMEOUT) begin
+            @(posedge clk);
+            wait_cycles = wait_cycles + 1;
+        end
         #0.01;
 
         if (!done_o)
-            $fatal(1, "Core completion signal missing after pipeline drain");
+            $fatal(1, "Core completion signal missing after pipeline drain (waited %0d cycles)", wait_cycles);
 
         // Reuse the independent FP4 reference for every result.
         for (r = 0; r < N; r = r + 1) begin
