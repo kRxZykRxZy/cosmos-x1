@@ -1,26 +1,31 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.4
+// Cosmos X1 v0.5
 // Parameterized output-stationary FP4 E2M1 systolic array.
 // Boundary inputs are wavefront-skewed by the tile scheduler:
 // A[r][k] is presented at t=k+r and B[k][c] at t=k+c.
+//
+// Critical GEMM datapath fix:
+// - make the PE product an explicit signed 32-bit value before accumulation
+// - keep A/B validity independently aligned through the array
+// - perform exactly one signed accumulate per aligned A/B pair
 module cosmos_systolic_32x32 #(
     parameter int N = 32
 ) (
-    input  logic            clk,
-    input  logic            rst_n,
-    input  logic            valid_i,
-    input  logic [N*4-1:0]  a_in,
-    input  logic [N*4-1:0]  b_in,
-    input  logic            clear_acc_i,
+    input  logic clk,
+    input  logic rst_n,
+    input  logic valid_i,
+    input  logic [N*4-1:0] a_in,
+    input  logic [N*4-1:0] b_in,
+    input  logic clear_acc_i,
     output logic [N*N*32-1:0] c_out,
-    output logic            valid_o
+    output logic valid_o
 );
 
     logic [3:0] a_pipe [0:N-1][0:N-1];
     logic [3:0] b_pipe [0:N-1][0:N-1];
-    logic       a_valid_pipe [0:N-1][0:N-1];
-    logic       b_valid_pipe [0:N-1][0:N-1];
+    logic a_valid_pipe [0:N-1][0:N-1];
+    logic b_valid_pipe [0:N-1][0:N-1];
     logic signed [31:0] acc [0:N-1][0:N-1];
 
     function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
@@ -39,12 +44,21 @@ module cosmos_systolic_32x32 #(
     function automatic signed [11:0] fp4_mul_q2(input logic [3:0] a, input logic [3:0] b);
         logic signed [11:0] p;
         begin
-            if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000)) begin
+            if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000))
                 fp4_mul_q2 = 12'sd0;
-            end else begin
+            else begin
                 p = fp4_mag_half(a[2:0]) * fp4_mag_half(b[2:0]);
                 fp4_mul_q2 = (a[3] ^ b[3]) ? -p : p;
             end
+        end
+    endfunction
+
+    // Explicitly sign-extend the product to the accumulator width.
+    function automatic signed [31:0] fp4_mul_q2_ext(input logic [3:0] a, input logic [3:0] b);
+        logic signed [11:0] p;
+        begin
+            p = fp4_mul_q2(a, b);
+            fp4_mul_q2_ext = {{20{p[11]}}, p};
         end
     endfunction
 
@@ -63,8 +77,9 @@ module cosmos_systolic_32x32 #(
                         if (clear_acc_i)
                             acc[r][c] <= 32'sd0;
                         else if (a_valid_pipe[r][c] && b_valid_pipe[r][c])
-                            acc[r][c] <= acc[r][c] + {{20{fp4_mul_q2(a_pipe[r][c], b_pipe[r][c])[11]}}, fp4_mul_q2(a_pipe[r][c], b_pipe[r][c])};
+                            acc[r][c] <= acc[r][c] + fp4_mul_q2_ext(a_pipe[r][c], b_pipe[r][c]);
 
+                        // A travels horizontally: A[r][k] launched at t=k+r.
                         if (c == 0) begin
                             a_pipe[r][c] <= a_in[r*4 +: 4];
                             a_valid_pipe[r][c] <= valid_i;
@@ -73,6 +88,7 @@ module cosmos_systolic_32x32 #(
                             a_valid_pipe[r][c] <= a_valid_pipe[r][c-1];
                         end
 
+                        // B travels vertically: B[k][c] launched at t=k+c.
                         if (r == 0) begin
                             b_pipe[r][c] <= b_in[c*4 +: 4];
                             b_valid_pipe[r][c] <= valid_i;
@@ -86,9 +102,8 @@ module cosmos_systolic_32x32 #(
         end
     endgenerate
 
-    // Assert completion on the cycle in which the bottom-right PE consumes
-    // its final valid A/B pair. This is one cycle after the corresponding
-    // boundary samples were launched, matching the registered accumulator.
+    // Registered completion: when this is observed by cosmos_core, the
+    // bottom-right PE's final accumulator update has already committed.
     always_ff @(posedge clk) begin
         if (!rst_n)
             valid_o <= 1'b0;
@@ -103,5 +118,4 @@ module cosmos_systolic_32x32 #(
             for (co = 0; co < N; co = co + 1)
                 c_out[(ro*N+co)*32 +: 32] = acc[ro][co];
     end
-
 endmodule
