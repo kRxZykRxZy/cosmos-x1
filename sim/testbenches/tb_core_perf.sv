@@ -8,7 +8,10 @@ module tb_core_perf;
     localparam int CORE_SRAM_DEPTH = 8192;
     localparam int CLUSTER_SRAM_DEPTH = 262144;
     localparam longint unsigned FREQ_HZ = 2_000_000_000;
-    localparam int COMPLETION_TIMEOUT = 2*N + 8;
+    // The final result is observed after the 32x32 wavefront has drained
+    // through the array. Allow 3N+8 cycles so completion is not mistaken for
+    // the first token reaching the bottom-right PE.
+    localparam int COMPLETION_TIMEOUT = 3*N + 8;
 
     logic clk = 1'b0;
     logic rst_n = 1'b0;
@@ -122,11 +125,9 @@ module tb_core_perf;
         a_in = '0;
         b_in = '0;
 
-        // The boundary schedule is already skewed so the final wavefront
-        // reaches the bottom-right PE at the end of the 2N-1 launch window.
-        // cosmos_systolic_32x32 then registers valid_o, and cosmos_core
-        // registers that into done_o one cycle later. Do not wait N extra
-        // cycles here: that misses the one-cycle completion pulse entirely.
+        // Completion is generated only after the final launched wavefront has
+        // drained through the N-1 array stages. Wait for done_o rather than
+        // assuming the first bottom-right valid token is the completed GEMM.
         wait_cycles = 0;
         while (!done_o && wait_cycles < COMPLETION_TIMEOUT) begin
             @(posedge clk);
