@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-// Cosmos X1 v0.7
+// Cosmos X1 v0.8
 // Parameterized output-stationary FP4 E2M1 systolic array.
 // Boundary inputs are wavefront-skewed by the tile scheduler:
 // A[r][k] is presented at t=k+r and B[k][c] at t=k+c.
@@ -8,16 +8,15 @@
 // GEMM datapath implementation notes:
 // - A and B validity are propagated with their data tokens.
 // - The scheduler supplies zero-filled lanes outside the active wavefront.
-//   Therefore validity must describe the stream token, not be regenerated
-//   from a second timing counter that can drift from start_i.
 // - Each PE performs exactly one accumulate for each aligned A/B token pair.
 // - The FP4 product is explicitly sign-extended to the 32-bit accumulator.
 //
-// Important correctness fix (v0.7): remove the independent wavefront counter.
-// The previous implementation derived per-lane boundary-valid bits from a
-// second state machine. That state could become phase-shifted from valid_i
-// when the core/testbench changed launch timing, causing a real k term to be
-// suppressed at some PEs. Validity now travels strictly with the operands.
+// Completion correctness fix (v0.8): valid_o is NOT simply the bottom-right
+// PE valid bit. That bit is high for every in-flight token, so the previous
+// implementation could assert done_o on the first bottom-right token while
+// other PEs were still accumulating later k terms. The end-of-stream drain
+// counter now waits exactly N-1 cycles after the last launch before asserting
+// valid_o, which corresponds to the final token reaching the bottom-right PE.
 module cosmos_systolic_32x32 #(
     parameter int N = 32
 ) (
@@ -36,6 +35,12 @@ module cosmos_systolic_32x32 #(
     logic a_valid_pipe [0:N-1][0:N-1];
     logic b_valid_pipe [0:N-1][0:N-1];
     logic signed [31:0] acc [0:N-1][0:N-1];
+
+    // Tracks the post-launch drain. The testbench launches a contiguous
+    // 2N-1 wavefront stream, then deasserts valid_i while the last tokens
+    // continue propagating through the N-1 PE stages to the bottom-right PE.
+    integer drain_count;
+    logic stream_seen;
 
     function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
         case (mag)
@@ -113,15 +118,36 @@ module cosmos_systolic_32x32 #(
         end
     endgenerate
 
-    // Registered completion. valid_o corresponds to the cycle in which the
-    // bottom-right PE consumes the final aligned token pair; the accumulator
-    // update is committed by the same clock edge before a testbench observes
-    // the post-edge value.
+    // End-of-stream completion. The bottom-right valid bits alone are not a
+    // completion indication because they remain high for the entire token
+    // stream. After valid_i falls, N-1 additional cycles are required for the
+    // final launched token to reach the bottom-right PE's accumulation point.
     always_ff @(posedge clk) begin
-        if (!rst_n)
+        if (!rst_n) begin
+            drain_count <= 0;
+            stream_seen <= 1'b0;
             valid_o <= 1'b0;
-        else
-            valid_o <= a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1];
+        end else if (clear_acc_i) begin
+            drain_count <= 0;
+            stream_seen <= 1'b0;
+            valid_o <= 1'b0;
+        end else begin
+            valid_o <= 1'b0;
+
+            if (valid_i) begin
+                stream_seen <= 1'b1;
+                drain_count <= 0;
+            end else if (stream_seen) begin
+                if (drain_count < N)
+                    drain_count <= drain_count + 1;
+
+                if ((drain_count == N-1) &&
+                    a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1]) begin
+                    valid_o <= 1'b1;
+                    stream_seen <= 1'b0;
+                end
+            end
+        end
     end
 
     integer ro, co;
