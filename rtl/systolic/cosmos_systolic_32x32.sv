@@ -4,18 +4,6 @@
 // Parameterized output-stationary FP4 E2M1 systolic array.
 // Boundary inputs are wavefront-skewed by the tile scheduler:
 // A[r][k] is presented at t=k+r and B[k][c] at t=k+c.
-//
-// GEMM datapath implementation notes:
-// - A and B validity are propagated with their data tokens.
-// - The scheduler supplies zero-filled lanes outside the active wavefront.
-// - Each PE performs exactly one accumulate for each aligned A/B token pair.
-// - The FP4 product is explicitly sign-extended to the 32-bit accumulator.
-//
-// Completion correctness fix (v0.8): valid_o is NOT simply the bottom-right
-// PE valid bit. That bit is high for every in-flight token, so the previous
-// implementation could assert done_o on the first bottom-right token while
-// other PEs were still accumulating later k terms. The end-of-stream drain
-// counter waits for the final launched token to reach the bottom-right PE.
 module cosmos_systolic_32x32 #(
     parameter int N = 32
 ) (
@@ -109,13 +97,10 @@ module cosmos_systolic_32x32 #(
         end
     endgenerate
 
-    // The last valid input is sampled on the final launch clock. The final
-    // token becomes visible at the bottom-right PE after N-1 propagation
-    // clocks. Because this completion block observes the PE valid registers
-    // from before the current edge (while the PE accumulator commits the
-    // matching product on that same edge), the correct drain_count is N-2.
-    // Core-level done_o is then registered one cycle later, after c_out has
-    // received the final accumulation.
+    // The completion block samples the PE valid registers from before the
+    // current edge. The final wavefront therefore becomes observable here
+    // one edge after it reaches the bottom-right PE. The previous N-2 compare
+    // was one cycle early and could miss the completion token entirely.
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             drain_count <= 0;
@@ -133,7 +118,7 @@ module cosmos_systolic_32x32 #(
                 drain_count <= 0;
             end else if (stream_seen) begin
                 if (a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1] &&
-                    (drain_count == N-2)) begin
+                    (drain_count == N-1)) begin
                     valid_o <= 1'b1;
                     stream_seen <= 1'b0;
                 end else if (drain_count < N) begin
