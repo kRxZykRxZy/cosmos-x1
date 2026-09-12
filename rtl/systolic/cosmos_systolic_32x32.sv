@@ -15,8 +15,7 @@
 // PE valid bit. That bit is high for every in-flight token, so the previous
 // implementation could assert done_o on the first bottom-right token while
 // other PEs were still accumulating later k terms. The end-of-stream drain
-// counter now waits exactly N-1 cycles after the last launch before asserting
-// valid_o, which corresponds to the final token reaching the bottom-right PE.
+// counter waits for the final launched token to reach the bottom-right PE.
 module cosmos_systolic_32x32 #(
     parameter int N = 32
 ) (
@@ -36,9 +35,6 @@ module cosmos_systolic_32x32 #(
     logic b_valid_pipe [0:N-1][0:N-1];
     logic signed [31:0] acc [0:N-1][0:N-1];
 
-    // Tracks the post-launch drain. The testbench launches a contiguous
-    // 2N-1 wavefront stream, then deasserts valid_i while the last tokens
-    // continue propagating through the N-1 PE stages to the bottom-right PE.
     integer drain_count;
     logic stream_seen;
 
@@ -92,9 +88,6 @@ module cosmos_systolic_32x32 #(
                         else if (a_valid_pipe[r][c] && b_valid_pipe[r][c])
                             acc[r][c] <= acc[r][c] + fp4_mul_q2_ext(a_pipe[r][c], b_pipe[r][c]);
 
-                        // A travels horizontally. The input scheduler already
-                        // wavefront-skews the lane values, so token validity is
-                        // propagated unchanged with the A data.
                         if (c == 0) begin
                             a_pipe[r][c] <= a_in[r*4 +: 4];
                             a_valid_pipe[r][c] <= valid_i;
@@ -103,8 +96,6 @@ module cosmos_systolic_32x32 #(
                             a_valid_pipe[r][c] <= a_valid_pipe[r][c-1];
                         end
 
-                        // B travels vertically. Token validity is propagated
-                        // unchanged with the B data.
                         if (r == 0) begin
                             b_pipe[r][c] <= b_in[c*4 +: 4];
                             b_valid_pipe[r][c] <= valid_i;
@@ -118,10 +109,13 @@ module cosmos_systolic_32x32 #(
         end
     endgenerate
 
-    // End-of-stream completion. The bottom-right valid bits alone are not a
-    // completion indication because they remain high for the entire token
-    // stream. After valid_i falls, N-1 additional cycles are required for the
-    // final launched token to reach the bottom-right PE's accumulation point.
+    // The last valid input is sampled on the final launch clock. The final
+    // token becomes visible at the bottom-right PE after N-1 propagation
+    // clocks. Because this completion block observes the PE valid registers
+    // from before the current edge (while the PE accumulator commits the
+    // matching product on that same edge), the correct drain_count is N-2.
+    // Core-level done_o is then registered one cycle later, after c_out has
+    // received the final accumulation.
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             drain_count <= 0;
@@ -138,13 +132,12 @@ module cosmos_systolic_32x32 #(
                 stream_seen <= 1'b1;
                 drain_count <= 0;
             end else if (stream_seen) begin
-                if (drain_count < N)
-                    drain_count <= drain_count + 1;
-
-                if ((drain_count == N-1) &&
-                    a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1]) begin
+                if (a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1] &&
+                    (drain_count == N-2)) begin
                     valid_o <= 1'b1;
                     stream_seen <= 1'b0;
+                end else if (drain_count < N) begin
+                    drain_count <= drain_count + 1;
                 end
             end
         end
