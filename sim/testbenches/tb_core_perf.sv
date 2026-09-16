@@ -36,6 +36,7 @@ module tb_core_perf;
     logic [63:0] macs_o;
     logic [N*N*32-1:0] c_out;
 
+    // 500 ps period = 2 GHz target clock.
     always #0.25 clk = ~clk;
 
     cosmos_core #(
@@ -95,13 +96,19 @@ module tb_core_perf;
 
         repeat (4) @(posedge clk);
         rst_n <= 1'b1;
+
+        // Change control/data only away from the active clock edge.  This
+        // removes testbench/DUT scheduling races and makes every wavefront
+        // token deterministic in both Icarus/Verilator-style schedulers.
         @(negedge clk);
         clear_acc_i = 1'b1;
         @(posedge clk);
         @(negedge clk);
         clear_acc_i = 1'b0;
-        @(posedge clk);
 
+        // The array expects the 2N-1 wavefront tokens at its boundary.
+        // Drive each token on the falling edge so the DUT samples stable data
+        // on the following rising edge.
         for (t = 0; t < (2*N-1); t = t + 1) begin
             a_in = '0;
             b_in = '0;
@@ -113,9 +120,9 @@ module tb_core_perf;
                     b_in[c*4 +: 4] = B[t-c][c];
             start_i = 1'b1;
             @(posedge clk);
+            @(negedge clk);
         end
 
-        @(negedge clk);
         start_i = 1'b0;
         a_in = '0;
         b_in = '0;
