@@ -1,14 +1,15 @@
 `timescale 1ns/1ps
 
 // Cosmos X1 Phase 4 FPGA-neutral prototype top.
-// This wrapper is intentionally vendor-independent. Board-specific pin,
-// clock and reset constraints belong in the selected FPGA project.
+// Board-specific clock/reset constraints remain outside this wrapper.
 module cosmos_fpga_top #(
-    parameter int N = 4
+    parameter int N = 4,
+    parameter int CORE_SRAM_DEPTH = 8192,
+    parameter int CLUSTER_SRAM_DEPTH = 262144
 ) (
-    input  logic clk_i,
-    input  logic rst_n_i,
-    input  logic start_i,
+    input logic clk_i,
+    input logic rst_n_i,
+    input logic start_i,
     output logic done_o,
     output logic busy_o,
     output logic [63:0] cycles_o,
@@ -17,19 +18,13 @@ module cosmos_fpga_top #(
 
     logic [N*4-1:0] a_in;
     logic [N*4-1:0] b_in;
-    logic clear_acc;
     logic [N*N*32-1:0] c_out;
-    logic [31:0] scratch_rdata;
-    logic scratch_we;
-    logic [$clog2(1024)-1:0] scratch_addr;
-    logic [31:0] scratch_wdata;
-
-    assign scratch_we = 1'b0;
-    assign scratch_addr = '0;
-    assign scratch_wdata = '0;
+    logic [255:0] core_rd_data;
+    logic core_rd_valid;
+    logic [255:0] cluster_rd_data;
+    logic cluster_rd_valid;
 
     always_comb begin
-        clear_acc = 1'b0;
         a_in = '0;
         b_in = '0;
         for (int k = 0; k < N; k++) begin
@@ -38,17 +33,31 @@ module cosmos_fpga_top #(
         end
     end
 
-    cosmos_core #(.N(N), .SCRATCH_WORDS(1024)) u_core (
+    cosmos_core #(
+        .N(N),
+        .CORE_SRAM_DEPTH(CORE_SRAM_DEPTH),
+        .CLUSTER_SRAM_DEPTH(CLUSTER_SRAM_DEPTH)
+    ) u_core (
         .clk(clk_i),
         .rst_n(rst_n_i),
         .start_i(start_i),
-        .clear_acc_i(clear_acc),
+        .clear_acc_i(1'b0),
         .a_in(a_in),
         .b_in(b_in),
-        .scratch_we_i(scratch_we),
-        .scratch_addr_i(scratch_addr),
-        .scratch_wdata_i(scratch_wdata),
-        .scratch_rdata_o(scratch_rdata),
+        .core_sram_rd_en_i(1'b0),
+        .core_sram_rd_addr_i('0),
+        .core_sram_rd_data_o(core_rd_data),
+        .core_sram_rd_valid_o(core_rd_valid),
+        .core_sram_wr_en_i(1'b0),
+        .core_sram_wr_addr_i('0),
+        .core_sram_wr_data_i('0),
+        .cluster_sram_rd_en_i(1'b0),
+        .cluster_sram_rd_addr_i('0),
+        .cluster_sram_rd_data_o(cluster_rd_data),
+        .cluster_sram_rd_valid_o(cluster_rd_valid),
+        .cluster_sram_wr_en_i(1'b0),
+        .cluster_sram_wr_addr_i('0),
+        .cluster_sram_wr_data_i('0),
         .busy_o(busy_o),
         .done_o(done_o),
         .cycles_o(cycles_o),
