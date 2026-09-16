@@ -43,13 +43,18 @@ def verilator(): return find_tool("verilator", [pathlib.Path(r"C:\Users\ymonz\Do
 def gcc(): return find_tool("g++.exe", [pathlib.Path(r"C:\Users\ymonz\Downloads\winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r1\mingw64\bin\g++.exe")])
 def make(): return find_tool("mingw32-make.exe", [pathlib.Path(r"C:\Users\ymonz\Downloads\winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r1\mingw64\bin\mingw32-make.exe")])
 
-def run_cmd(item, cmd, cwd=ROOT):
+def run_cmd(item, cmd, cwd=ROOT, label="Executing"):
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f"); log = EVIDENCE / f"{stamp}_{item.name}.log"
-    item.started = time.perf_counter(); item.log = str(log.relative_to(ROOT)); item.state = "running"; item.detail = "Executing"; print_status(item)
+    item.started = time.perf_counter(); item.log = str(log.relative_to(ROOT)); item.state = "running"; item.detail = label; print_status(item)
     try:
         with log.open("w", encoding="utf-8", errors="replace") as f:
-            f.write("COMMAND: " + subprocess.list2cmdline([str(x) for x in cmd]) + "\n\n"); f.flush()
-            p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, text=True); rc = p.wait()
+            command_text = subprocess.list2cmdline([str(x) for x in cmd])
+            f.write("COMMAND: " + command_text + "\n\n"); f.flush()
+            print("COMMAND: " + command_text, flush=True)
+            p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1)
+            for line in iter(p.stdout.readline, ""):
+                f.write(line); f.flush(); print(line.rstrip("\r\n"), flush=True)
+            rc = p.wait()
         ok = rc == 0
     except (FileNotFoundError, TypeError, OSError) as e:
         log.write_text(f"{type(e).__name__}: {e}\nCommand: {cmd!r}\n", encoding="utf-8"); rc = -1; ok = False
@@ -60,9 +65,9 @@ def build_and_run(top, sources, item):
     out = ROOT / "obj_dir" / ("test_engine_" + top)
     if out.exists(): shutil.rmtree(out)
     cmd = [verilator(), "--cc", "--main", "--exe", "--timing", "-Wall", "-Wno-fatal", "-j", str(JOBS), "-Irtl", "-Irtl/core", "-Irtl/memory", "-Irtl/systolic", "--top-module", top, "--Mdir", str(out)] + [str(ROOT / s) for s in sources]
-    if not run_cmd(item, cmd): return False
-    if not run_cmd(item, [make(), "-C", str(out), "-f", f"V{top}.mk", "-j", str(JOBS), f"CXX={gcc()}", f"LINK={gcc()}"]): return False
-    return run_cmd(item, [str(out / f"V{top}.exe")])
+    if not run_cmd(item, cmd, label="Verilator compile"): return False
+    if not run_cmd(item, [make(), "-C", str(out), "-f", f"V{top}.mk", "-j", str(JOBS), f"CXX={gcc()}", f"LINK={gcc()}"], label="C++ build"): return False
+    return run_cmd(item, [str(out / f"V{top}.exe")], label="Simulation")
 
 def discover_tb_names():
     names = set()
@@ -93,8 +98,7 @@ def main():
     for name, sources in tests:
         item = add(name)
         if not build_and_run(name, sources, item):
-            print(f"FAILED: {name} -- stopping test run; failed tests are NOT rerun", flush=True)
-            return 1
+            print(f"FAILED: {name} -- stopping test run; failed tests are NOT rerun", flush=True); return 1
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S"); report = EVIDENCE / f"{stamp}_summary.txt"; passed = sum(i.state == "pass" for i in items); failed = sum(i.state == "fail" for i in items)
     with report.open("w", encoding="utf-8") as f:
         f.write("Cosmos X1 Test Engine Summary\n"); f.write(f"Timestamp: {dt.datetime.now().isoformat()}\nCPU build workers: {JOBS}\nDiscovered testbenches: {', '.join(sorted(discovered))}\nPassed: {passed}\nFailed: {failed}\n\n")
