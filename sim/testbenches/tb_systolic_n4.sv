@@ -1,23 +1,125 @@
 `timescale 1ns/1ps
+
 module tb_systolic_n4;
- localparam int N=4;
- logic clk=0,rst_n=0,valid_i=0,clear_acc_i=1;
- logic [N*4-1:0] a_in='0,b_in='0;
- logic [N*N*32-1:0] c_out; logic valid_o;
- always #5 clk=~clk;
- cosmos_systolic_32x32 #(.N(N)) dut(.*);
- initial begin
-   repeat(2) @(posedge clk); rst_n<=1;
-   @(posedge clk); clear_acc_i<=0;
-   // A and B are streamed with one row/column per cycle; this smoke test
-   // checks deterministic propagation and completion rather than full GEMM.
-   for(int k=0;k<N;k++) begin
-     for(int i=0;i<N;i++) begin a_in[i*4 +:4] <= (i==k)?4'b0010:4'b0; b_in[i*4 +:4] <= (i==k)?4'b0010:4'b0; end
-     valid_i<=1; @(posedge clk);
-   end
-   valid_i<=0;
-   repeat(4*N) @(posedge clk);
-   if(!valid_o) $fatal(1,"systolic did not produce completion");
-   $display("SYSTOLIC_N4_SMOKE_PASS"); $finish;
- end
+    localparam int N = 4;
+    logic clk = 1'b0;
+    logic rst_n = 1'b0;
+    logic valid_i = 1'b0;
+    logic clear_acc_i = 1'b0;
+    logic [N*4-1:0] a_in = '0;
+    logic [N*4-1:0] b_in = '0;
+    logic [N*N*32-1:0] c_out;
+    logic valid_o;
+    logic [63:0] macs_o;
+    logic [3:0] A [0:N-1][0:N-1];
+    logic [3:0] B [0:N-1][0:N-1];
+    integer r, c, k, t, got, expected;
+    integer wait_cycles;
+
+    always #5 clk = ~clk;
+
+    cosmos_systolic_32x32 #(.N(N)) dut (
+        .clk(clk),
+        .rst_n(rst_n),
+        .valid_i(valid_i),
+        .a_in(a_in),
+        .b_in(b_in),
+        .clear_acc_i(clear_acc_i),
+        .c_out(c_out),
+        .valid_o(valid_o),
+        .macs_o(macs_o)
+    );
+
+    function automatic [3:0] q2_pattern(input integer idx);
+        case (idx % 8)
+            0: q2_pattern = 4'b0001;
+            1: q2_pattern = 4'b0010;
+            2: q2_pattern = 4'b0011;
+            3: q2_pattern = 4'b0100;
+            4: q2_pattern = 4'b0101;
+            5: q2_pattern = 4'b0110;
+            6: q2_pattern = 4'b0111;
+            default: q2_pattern = 4'b0000;
+        endcase
+    endfunction
+
+    function automatic integer fp4_q2(input logic [3:0] x);
+        case (x[2:0])
+            3'b000: fp4_q2 = 0;
+            3'b001: fp4_q2 = 1;
+            3'b010: fp4_q2 = 2;
+            3'b011: fp4_q2 = 3;
+            3'b100: fp4_q2 = 4;
+            3'b101: fp4_q2 = 6;
+            3'b110: fp4_q2 = 8;
+            default: fp4_q2 = 12;
+        endcase
+        if (x[3]) fp4_q2 = -fp4_q2;
+    endfunction
+
+    initial begin
+        for (r = 0; r < N; r = r + 1)
+            for (c = 0; c < N; c = c + 1) begin
+                A[r][c] = q2_pattern(r + c + 1);
+                B[r][c] = q2_pattern(2*r + c + 2);
+            end
+
+        for (r = 0; r < N; r = r + 1)
+            for (c = 0; c < N; c = c + 1) begin
+                expected = 0;
+                for (k = 0; k < N; k = k + 1)
+                    expected = expected + fp4_q2(A[r][k]) * fp4_q2(B[k][c]);
+                end
+
+        repeat (2) @(posedge clk);
+        rst_n <= 1'b1;
+        @(negedge clk);
+        clear_acc_i = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        clear_acc_i = 1'b0;
+
+        // A[r][k] launches at t=k+r; B[k][c] launches at t=k+c.
+        for (t = 0; t < (2*N-1); t = t + 1) begin
+            a_in = '0;
+            b_in = '0;
+            for (r = 0; r < N; r = r + 1)
+                if ((t >= r) && ((t-r) < N))
+                    a_in[r*4 +: 4] = A[r][t-r];
+            for (c = 0; c < N; c = c + 1)
+                if ((t >= c) && ((t-c) < N))
+                    b_in[c*4 +: 4] = B[t-c][c];
+            valid_i = 1'b1;
+            @(posedge clk);
+        end
+
+        @(negedge clk);
+        valid_i = 1'b0;
+        a_in = '0;
+        b_in = '0;
+
+        wait_cycles = 0;
+        while (!valid_o && wait_cycles < (4*N)) begin
+            @(posedge clk);
+            wait_cycles = wait_cycles + 1;
+        end
+        if (!valid_o)
+            $fatal(1, "N4 completion timeout");
+
+        for (r = 0; r < N; r = r + 1)
+            for (c = 0; c < N; c = c + 1) begin
+                expected = 0;
+                for (k = 0; k < N; k = k + 1)
+                    expected = expected + fp4_q2(A[r][k]) * fp4_q2(B[k][c]);
+                got = $signed(c_out[(r*N+c)*32 +: 32]);
+                if (got !== expected)
+                    $fatal(1, "N4 GEMM mismatch C[%0d][%0d]: got=%0d expected=%0d", r, c, got, expected);
+            end
+
+        if (macs_o !== N*N*N)
+            $fatal(1, "N4 MAC counter mismatch: got=%0d expected=%0d", macs_o, N*N*N);
+
+        $display("SYSTOLIC_N4_GEMM_PASS: %0d MACs verified", macs_o);
+        $finish;
+    end
 endmodule
