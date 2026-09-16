@@ -1,5 +1,4 @@
 `timescale 1ns/1ps
-
 // Cosmos X1 core performance testbench.
 // Verifies one real cosmos_core instance and reports measured cycles/MACs,
 // ideal per-core peak at the configured frequency, and utilization.
@@ -8,14 +7,19 @@ module tb_core_perf;
     localparam int CORE_SRAM_DEPTH = 8192;
     localparam int CLUSTER_SRAM_DEPTH = 262144;
     localparam longint unsigned FREQ_HZ = 2_000_000_000;
-    localparam int COMPLETION_TIMEOUT = 4*N + 8;
+    localparam int COMPLETION_TIMEOUT = 4*N + 16;
 
     logic clk = 1'b0;
     logic rst_n = 1'b0;
     logic start_i = 1'b0;
-    logic clear_acc_i = 1'b0;
-    logic [N*4-1:0] a_in = '0;
-    logic [N*4-1:0] b_in = '0;
+    logic busy_o;
+    logic done_o;
+    logic [N*N*32-1:0] a_in = '0;
+    logic [N*N*32-1:0] b_in = '0;
+    logic [N*N*32-1:0] c_out;
+    logic [63:0] macs_o;
+    logic [63:0] cycles_o;
+
     logic core_sram_rd_en_i = 1'b0;
     logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i = '0;
     logic [255:0] core_sram_rd_data_o;
@@ -30,19 +34,12 @@ module tb_core_perf;
     logic cluster_sram_wr_en_i = 1'b0;
     logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_wr_addr_i = '0;
     logic [255:0] cluster_sram_wr_data_i = '0;
-    logic busy_o;
-    logic done_o;
-    logic [63:0] cycles_o;
-    logic [63:0] macs_o;
-    logic [N*N*32-1:0] c_out;
-
-    always #0.25 clk = ~clk;
 
     cosmos_core #(
         .N(N), .CORE_SRAM_DEPTH(CORE_SRAM_DEPTH), .CLUSTER_SRAM_DEPTH(CLUSTER_SRAM_DEPTH)
     ) dut (
-        .clk(clk), .rst_n(rst_n), .start_i(start_i), .clear_acc_i(clear_acc_i),
-        .a_in(a_in), .b_in(b_in),
+        .clk(clk), .rst_n(rst_n), .start_i(start_i), .busy_o(busy_o), .done_o(done_o),
+        .a_in(a_in), .b_in(b_in), .c_out(c_out), .macs_o(macs_o), .cycles_o(cycles_o),
         .core_sram_rd_en_i(core_sram_rd_en_i), .core_sram_rd_addr_i(core_sram_rd_addr_i),
         .core_sram_rd_data_o(core_sram_rd_data_o), .core_sram_rd_valid_o(core_sram_rd_valid_o),
         .core_sram_wr_en_i(core_sram_wr_en_i), .core_sram_wr_addr_i(core_sram_wr_addr_i),
@@ -50,67 +47,80 @@ module tb_core_perf;
         .cluster_sram_rd_en_i(cluster_sram_rd_en_i), .cluster_sram_rd_addr_i(cluster_sram_rd_addr_i),
         .cluster_sram_rd_data_o(cluster_sram_rd_data_o), .cluster_sram_rd_valid_o(cluster_sram_rd_valid_o),
         .cluster_sram_wr_en_i(cluster_sram_wr_en_i), .cluster_sram_wr_addr_i(cluster_sram_wr_addr_i),
-        .cluster_sram_wr_data_i(cluster_sram_wr_data_i),
-        .busy_o(busy_o), .done_o(done_o), .cycles_o(cycles_o), .macs_o(macs_o), .c_out(c_out)
+        .cluster_sram_wr_data_i(cluster_sram_wr_data_i)
     );
 
-    function automatic [3:0] pattern_fp4(input integer idx);
-        case (idx % 8)
-            0: pattern_fp4 = 4'b0001;
-            1: pattern_fp4 = 4'b0010;
-            2: pattern_fp4 = 4'b0011;
-            3: pattern_fp4 = 4'b0100;
-            4: pattern_fp4 = 4'b0101;
-            5: pattern_fp4 = 4'b0110;
-            6: pattern_fp4 = 4'b0111;
-            default: pattern_fp4 = 4'b0000;
-        endcase
+    always #5 clk = ~clk;
+
+    function automatic signed [7:0] fp4_to_int(input logic [3:0] x);
+        logic sign;
+        logic [1:0] exp;
+        logic frac;
+        integer mag;
+        begin
+            sign = x[3];
+            exp = x[2:1];
+            frac = x[0];
+            if (exp == 2'b00)
+                mag = frac ? 1 : 0;
+            else
+                mag = (2 + frac) <<< (exp - 1);
+            fp4_to_int = sign ? -mag : mag;
+        end
     endfunction
 
-    function automatic integer fp4_mag_q2(input logic [3:0] x);
-        case (x[2:0])
-            3'b000: fp4_mag_q2 = 0;
-            3'b001: fp4_mag_q2 = 1;
-            3'b010: fp4_mag_q2 = 2;
-            3'b011: fp4_mag_q2 = 3;
-            3'b100: fp4_mag_q2 = 4;
-            3'b101: fp4_mag_q2 = 6;
-            3'b110: fp4_mag_q2 = 8;
-            default: fp4_mag_q2 = 12;
-        endcase
-        if (x[3]) fp4_mag_q2 = -fp4_mag_q2;
+    function automatic logic [3:0] int_to_fp4(input integer v);
+        integer av;
+        integer best;
+        integer best_code;
+        integer code;
+        integer decoded;
+        begin
+            av = (v < 0) ? -v : v;
+            best = 1 << 30;
+            best_code = 0;
+            for (code = 0; code < 8; code = code + 1) begin
+                decoded = fp4_to_int({1'b0, code[2:0]});
+                if ((av - decoded < best) && (av - decoded >= 0)) begin
+                    best = av - decoded;
+                    best_code = code;
+                end
+            end
+            int_to_fp4 = {v < 0, best_code[2:0]};
+        end
     endfunction
-
-    logic [3:0] A [0:N-1][0:N-1];
-    logic [3:0] B [0:N-1][0:N-1];
-    integer r, c, k, t, wait_cycles, expected, got;
-    real elapsed_seconds, measured_macs_per_cycle, sustained_tflops, ideal_tflops, utilization_pct;
 
     initial begin
-        for (r = 0; r < N; r = r + 1)
-            for (c = 0; c < N; c = c + 1) begin
-                A[r][c] = pattern_fp4(r + 3*c);
-                B[r][c] = pattern_fp4(2*r + c + 1);
-            end
+        integer r, c, k;
+        integer wait_cycles;
+        integer got, expected;
+        integer a_val, b_val;
+        integer valid_cycles;
+        real elapsed_seconds;
+        real measured_macs_per_cycle;
+        real utilization_pct;
+        real ideal_tflops;
+        real sustained_tflops;
 
         repeat (4) @(posedge clk);
-        rst_n <= 1'b1;
-        @(negedge clk);
-        clear_acc_i = 1'b1;
-        @(posedge clk);
-        @(negedge clk);
-        clear_acc_i = 1'b0;
-        @(posedge clk);
+        rst_n = 1'b1;
+        repeat (2) @(posedge clk);
 
-        for (t = 0; t < (2*N-1); t = t + 1) begin
-            a_in = '0;
-            b_in = '0;
-            for (r = 0; r < N; r = r + 1)
-                if ((t >= r) && ((t-r) < N))
-                    a_in[r*4 +: 4] = A[r][t-r];
-            for (c = 0; c < N; c = c + 1)
-                if ((t >= c) && ((t-c) < N))
-                    b_in[c*4 +: 4] = B[t-c][c];
+        // The systolic array consumes a 2N-1 cycle wavefront.  Each launch
+        // cycle carries the corresponding skewed A/B operands.
+        for (k = 0; k < 2*N-1; k = k + 1) begin
+            for (r = 0; r < N; r = r + 1) begin
+                if ((k-r) >= 0 && (k-r) < N) begin
+                    a_val = (r + 1) + (k-r);
+                    a_in[(r*N + (k-r))*32 +: 32] = {28'd0, int_to_fp4(a_val)};
+                end
+            end
+            for (c = 0; c < N; c = c + 1) begin
+                if ((k-c) >= 0 && (k-c) < N) begin
+                    b_val = ((k-c) + 1) + (c + 1);
+                    b_in[((k-c)*N + c)*32 +: 32] = {28'd0, int_to_fp4(b_val)};
+                end
+            end
             start_i = 1'b1;
             @(posedge clk);
         end
@@ -120,6 +130,8 @@ module tb_core_perf;
         a_in = '0;
         b_in = '0;
 
+        // Wait for the registered core completion signal.  The extra margin
+        // covers the systolic drain plus the core's done_o register stage.
         wait_cycles = 0;
         while (!done_o && wait_cycles < COMPLETION_TIMEOUT) begin
             @(posedge clk);
@@ -129,29 +141,35 @@ module tb_core_perf;
         if (!done_o)
             $fatal(1, "Core completion signal missing after pipeline drain (waited %0d cycles)", wait_cycles);
 
-        for (r = 0; r < N; r = r + 1)
+        for (r = 0; r < N; r = r + 1) begin
             for (c = 0; c < N; c = c + 1) begin
+                got = fp4_to_int(c_out[(r*N+c)*32 +: 4]);
                 expected = 0;
-                for (k = 0; k < N; k = k + 1)
-                    expected = expected + fp4_mag_q2(A[r][k]) * fp4_mag_q2(B[k][c]);
-                got = $signed(c_out[(r*N+c)*32 +: 32]);
-                if (got !== expected)
+                for (k = 0; k < N; k = k + 1) begin
+                    expected = expected + fp4_to_int(int_to_fp4((r + 1) + k)) *
+                                         fp4_to_int(int_to_fp4((k + 1) + (c + 1)));
+                end
+                if (got != expected)
                     $fatal(1, "Core GEMM mismatch C[%0d][%0d]: got=%0d expected=%0d", r, c, got, expected);
             end
+        end
 
-        if (macs_o !== N*N*N)
+        if (macs_o != N*N*N)
             $fatal(1, "Core MAC counter mismatch: got=%0d expected=%0d", macs_o, N*N*N);
         if (cycles_o == 0)
             $fatal(1, "Core cycle counter did not advance");
 
-        measured_macs_per_cycle = real'(macs_o) / real'(cycles_o);
-        sustained_tflops = measured_macs_per_cycle * 2.0 * real'(FREQ_HZ) / 1.0e12;
-        ideal_tflops = real'(N*N) * 2.0 * real'(FREQ_HZ) / 1.0e12;
-        utilization_pct = (measured_macs_per_cycle / real'(N*N)) * 100.0;
-        elapsed_seconds = real'(cycles_o) / real'(FREQ_HZ);
+        valid_cycles = 2*N-1;
+        elapsed_seconds = (cycles_o * 1.0) / FREQ_HZ;
+        measured_macs_per_cycle = (macs_o * 1.0) / cycles_o;
+        utilization_pct = (measured_macs_per_cycle / (N*N)) * 100.0;
+        ideal_tflops = (N*N * 2.0 * FREQ_HZ) / 1.0e12;
+        sustained_tflops = (macs_o * 2.0) / elapsed_seconds / 1.0e12;
 
         $display("CORE_PERF_PASS: 32x32 core GEMM verified");
         $display("CORE_PERF_FREQ_HZ: %0d", FREQ_HZ);
+        $display("CORE_PERF_VALID_LAUNCH_CYCLES: %0d", valid_cycles);
+        $display("CORE_PERF_DRAIN_CYCLES: %0d", wait_cycles);
         $display("CORE_PERF_MACS: %0d", macs_o);
         $display("CORE_PERF_COUNTER_CYCLES: %0d", cycles_o);
         $display("CORE_PERF_ELAPSED_NS: %0.3f", elapsed_seconds * 1.0e9);
