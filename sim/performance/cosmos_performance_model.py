@@ -30,11 +30,17 @@ class Config:
 
 
 def wavefront_mac_counts(n: int) -> list[int]:
-    """Return MACs consumed by every cycle of one conventional skewed tile."""
+    """Return non-zero MAC occupancy cycles for one skewed NxNxN tile.
+
+    With registered input-to-PE consumption, the first MAC occurs at cycle 1
+    and the final MAC occurs at cycle 3*n-2. The returned list intentionally
+    excludes the trailing zero-occupancy cycle after the final result.
+    """
+    if n <= 0:
+        raise ValueError("n must be positive")
+
     counts: list[int] = []
-    # Boundary values are loaded at cycle 0. A PE consumes a matching pair one
-    # registered cycle later: t = r + c + k + 1.
-    for t in range(1, 3 * n):
+    for t in range(1, 3 * n - 1):
         count = 0
         for r in range(n):
             for c in range(n):
@@ -42,6 +48,10 @@ def wavefront_mac_counts(n: int) -> list[int]:
                 if 0 <= k < n:
                     count += 1
         counts.append(count)
+
+    assert len(counts) == 3 * n - 2
+    assert all(count > 0 for count in counts)
+    assert sum(counts) == n**3
     return counts
 
 
