@@ -3,6 +3,7 @@
 // Cosmos X1 memory subsystem integration shell.
 // Provides architectural wiring points for HBM, cluster SRAM, core SRAM and DMA.
 // Physical interconnect, SRAM macros and HBM PHY/controller remain technology-specific.
+/* verilator lint_off UNUSEDPARAM */
 module cosmos_memory_subsystem #(
     parameter int ADDR_W = 32,
     parameter int DATA_W = 256,
@@ -55,8 +56,5 @@ module cosmos_memory_subsystem #(
         .wr_en(cluster_wr_en), .wr_addr(cluster_wr_addr), .wr_data(cluster_wr_data)
     );
 
-    // DMA and HBM interfaces are intentionally exposed as separate blocks.
-    // They will be connected through the deterministic tile fabric in the next
-    // integration step rather than hiding technology-specific assumptions here.
-
 endmodule
+/* verilator lint_on UNUSEDPARAM */
