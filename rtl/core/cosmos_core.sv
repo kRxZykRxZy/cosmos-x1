@@ -5,29 +5,31 @@
 module cosmos_core #(
     parameter int N = 32,
     parameter int CORE_SRAM_DEPTH = 8192,
-    parameter int CLUSTER_SRAM_DEPTH = 262144
+    parameter int CLUSTER_SRAM_DEPTH = 262144,
+    parameter int CORE_ADDR_W = (CORE_SRAM_DEPTH <= 1) ? 1 : $clog2(CORE_SRAM_DEPTH),
+    parameter int CLUSTER_ADDR_W = (CLUSTER_SRAM_DEPTH <= 1) ? 1 : $clog2(CLUSTER_SRAM_DEPTH)
 ) (
     input  logic clk,
     input  logic rst_n,
     input  logic start_i,
     input  logic clear_acc_i,
     input  logic [N*4-1:0] a_in,
-    input logic [N*4-1:0] b_in,
+    input  logic [N*4-1:0] b_in,
 
     input  logic core_sram_rd_en_i,
-    input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i,
+    input logic [CORE_ADDR_W-1:0] core_sram_rd_addr_i,
     output logic [255:0] core_sram_rd_data_o,
     output logic core_sram_rd_valid_o,
     input logic core_sram_wr_en_i,
-    input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_wr_addr_i,
+    input logic [CORE_ADDR_W-1:0] core_sram_wr_addr_i,
     input logic [255:0] core_sram_wr_data_i,
 
     input logic cluster_sram_rd_en_i,
-    input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_rd_addr_i,
+    input logic [CLUSTER_ADDR_W-1:0] cluster_sram_rd_addr_i,
     output logic [255:0] cluster_sram_rd_data_o,
     output logic cluster_sram_rd_valid_o,
     input logic cluster_sram_wr_en_i,
-    input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_wr_addr_i,
+    input logic [CLUSTER_ADDR_W-1:0] cluster_sram_wr_addr_i,
     input logic [255:0] cluster_sram_wr_data_i,
 
     output logic busy_o,
@@ -47,7 +49,9 @@ module cosmos_core #(
         .ADDR_W(32),
         .DATA_W(256),
         .CORE_SRAM_DEPTH(CORE_SRAM_DEPTH),
-        .CLUSTER_SRAM_DEPTH(CLUSTER_SRAM_DEPTH)
+        .CLUSTER_SRAM_DEPTH(CLUSTER_SRAM_DEPTH),
+        .CORE_ADDR_W(CORE_ADDR_W),
+        .CLUSTER_ADDR_W(CLUSTER_ADDR_W)
     ) u_memory (
         .clk(clk),
         .rst_n(rst_n),
