@@ -27,10 +27,7 @@ module cosmos_systolic_32x32 #(
     logic stream_seen;
 
     // The FP4 E2M1 magnitudes used by the architectural q2 model are
-    // {0,1,2,3,4,6,8,12}. Six signed bits are not sufficient for the
-    // intermediate product: 8*8=64, 12*12=144. The previous 6-bit
-    // implementation truncated these products before they reached the
-    // 32-bit accumulator, which caused the observed GEMM mismatches.
+    // {0,1,2,3,4,6,8,12}. Eight signed bits represent all magnitudes.
     function automatic signed [7:0] fp4_mag_half(input logic [2:0] mag);
         case (mag)
             3'b000: fp4_mag_half = 8'sd0;
@@ -45,12 +42,18 @@ module cosmos_systolic_32x32 #(
     endfunction
 
     function automatic signed [15:0] fp4_mul_q2(input logic [3:0] a, input logic [3:0] b);
+        logic signed [7:0] a_mag;
+        logic signed [7:0] b_mag;
         logic signed [15:0] p;
         begin
+            a_mag = fp4_mag_half(a[2:0]);
+            b_mag = fp4_mag_half(b[2:0]);
             if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000))
                 fp4_mul_q2 = 16'sd0;
             else begin
-                p = fp4_mag_half(a[2:0]) * fp4_mag_half(b[2:0]);
+                // Explicitly widen operands before multiplication so the
+                // 12*12=144 maximum product cannot wrap in an 8-bit result.
+                p = $signed(a_mag) * $signed(b_mag);
                 fp4_mul_q2 = (a[3] ^ b[3]) ? -p : p;
             end
         end
@@ -103,9 +106,8 @@ module cosmos_systolic_32x32 #(
     endgenerate
 
     // The completion block samples the PE valid registers from before the
-    // current edge. The final wavefront therefore becomes observable here
-    // one edge after it reaches the bottom-right PE. The previous N-2 compare
-    // was one cycle early and could miss the completion token entirely.
+    // current edge. The final wavefront becomes observable after it reaches
+    // the bottom-right PE.
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             drain_count <= 0;
