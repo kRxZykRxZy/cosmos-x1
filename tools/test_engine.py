@@ -30,10 +30,11 @@ class TUI:
         with self.lock:
             item.state=state
             if detail: item.detail=detail
+    def tick(self):
+        self.draw()
     def start_keys(self):
         if os.name != "nt": return
-        try:
-            import msvcrt
+        try: import msvcrt
         except ImportError: return
         def loop():
             while not self.abort:
@@ -47,14 +48,14 @@ class TUI:
                         key=msvcrt.getwch()
                         if key=="H": self.index=max(0,self.index-1)
                         elif key=="P": self.index=min(max(0,len(self.items)-1),self.index+1)
-                    elif key in ("\r",):
+                    elif key=="\r":
                         self.message="Selected: " + (self.selected().name if self.selected() else "none")
                 time.sleep(.03)
         self.key_thread=threading.Thread(target=loop,daemon=True); self.key_thread.start()
     def _size(self):
         s=shutil.get_terminal_size((120,32)); return max(80,s.columns),max(24,s.lines)
     @staticmethod
-    def clip(text,width): return str(text).replace("\x1b","")[:max(0,width-1)]
+    def clip(text,width): return str(text).replace("\x1b","")[:max(1,width-1)]
     def draw(self):
         cols,rows=self._size(); self.spinner+=1
         with self.lock: items=list(self.items); idx=self.index; msg=self.message
@@ -107,7 +108,8 @@ def build_and_run(top,sources,item):
     if out.exists():shutil.rmtree(out)
     cmd=[verilator,"--cc","--main","--exe","--timing","-Wall","-Wno-fatal","-j",str(JOBS),"-Irtl","-Irtl/core","-Irtl/memory","-Irtl/systolic","--top-module",top,"--Mdir",str(out)]+[str(ROOT/s) for s in sources]
     if not run_cmd(item,cmd):return False
-    return run_cmd(item,[make(),"-C",str(out),"-f",f"V{top}.mk","-j",str(JOBS),f"CXX={gcc()}",f"LINK={gcc()}"] ) and run_cmd(item,[str(out/f"V{top}.exe")])
+    if not run_cmd(item,[make(),"-C",str(out),"-f",f"V{top}.mk","-j",str(JOBS),f"CXX={gcc()}",f"LINK={gcc()}"]):return False
+    return run_cmd(item,[str(out/f"V{top}.exe")])
 
 def discover_tb_names():
     names=set()
@@ -116,7 +118,7 @@ def discover_tb_names():
             for path in folder.glob("tb_*.sv"):
                 for line in path.read_text(encoding="utf-8",errors="ignore").splitlines():
                     s=line.strip()
-                    if s.startswith("module tb_"):names.add(s.split()[1].split("(")[0].rstrip(";"));break
+                    if s.startswith("module tb_"): names.add(s.split()[1].split("(")[0].rstrip(";")); break
     return names
 
 def main():
@@ -136,8 +138,7 @@ def main():
         if discovered-mapped:cov.state="fail";cov.detail="Unmapped: "+", ".join(sorted(discovered-mapped))
         else:cov.state="pass";cov.detail=f"{len(discovered)} discovered, all mapped"
         for name,sources in tests:
-            item=ui.add(name);ui.index=len(ui.items)-1
-            build_and_run(name,sources,item)
+            item=ui.add(name);ui.index=len(ui.items)-1;build_and_run(name,sources,item)
             if ui.abort: break
         stamp=dt.datetime.now().strftime("%Y%m%d_%H%M%S");report=EVIDENCE/f"{stamp}_summary.txt";passed=sum(i.state=="pass" for i in ui.items);failed=sum(i.state=="fail" for i in ui.items)
         with report.open("w",encoding="utf-8") as f:
