@@ -15,29 +15,37 @@ module cosmos_mac (
     output logic [31:0] acc_o
 );
 
-    function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
+    // Maximum modeled magnitude is 12. Use 8-bit signed values so every
+    // magnitude is represented before multiplication.
+    function automatic signed [7:0] fp4_mag_half(input logic [2:0] mag);
         case (mag)
-            3'b000: fp4_mag_half = 6'sd0;
-            3'b001: fp4_mag_half = 6'sd1;
-            3'b010: fp4_mag_half = 6'sd2;
-            3'b011: fp4_mag_half = 6'sd3;
-            3'b100: fp4_mag_half = 6'sd4;
-            3'b101: fp4_mag_half = 6'sd6;
-            3'b110: fp4_mag_half = 6'sd8;
-            3'b111: fp4_mag_half = 6'sd12;
-            default: fp4_mag_half = 6'sd0;
+            3'b000: fp4_mag_half = 8'sd0;
+            3'b001: fp4_mag_half = 8'sd1;
+            3'b010: fp4_mag_half = 8'sd2;
+            3'b011: fp4_mag_half = 8'sd3;
+            3'b100: fp4_mag_half = 8'sd4;
+            3'b101: fp4_mag_half = 8'sd6;
+            3'b110: fp4_mag_half = 8'sd8;
+            3'b111: fp4_mag_half = 8'sd12;
+            default: fp4_mag_half = 8'sd0;
         endcase
     endfunction
 
-    function automatic signed [11:0] fp4_product_q2(
+    function automatic signed [15:0] fp4_product_q2(
         input logic [3:0] a,
         input logic [3:0] b
     );
-        logic signed [11:0] product;
+        logic signed [7:0] a_mag;
+        logic signed [7:0] b_mag;
+        logic signed [15:0] product;
         begin
-            product = fp4_mag_half(a[2:0]) * fp4_mag_half(b[2:0]);
+            a_mag = fp4_mag_half(a[2:0]);
+            b_mag = fp4_mag_half(b[2:0]);
+            // Explicitly widen operands before multiplication. SystemVerilog
+            // expression sizing otherwise permits an 8-bit product here.
+            product = $signed(a_mag) * $signed(b_mag);
             if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000))
-                fp4_product_q2 = 12'sd0;
+                fp4_product_q2 = 16'sd0;
             else if (a[3] ^ b[3])
                 fp4_product_q2 = -product;
             else
@@ -45,12 +53,12 @@ module cosmos_mac (
         end
     endfunction
 
-    logic signed [11:0] product_small_q2;
+    logic signed [15:0] product_small_q2;
     logic signed [31:0] product_q2;
 
     always_comb begin
         product_small_q2 = fp4_product_q2(a_i, b_i);
-        product_q2 = {{20{product_small_q2[11]}}, product_small_q2};
+        product_q2 = {{16{product_small_q2[15]}}, product_small_q2};
     end
 
     always_ff @(posedge clk) begin
