@@ -6,14 +6,14 @@
 // elementwise add, and elementwise multiply over 32-bit words.
 module cosmos_pim_scratchpad #(
     parameter int WORDS = 1024,
-    parameter int AW = $clog2(WORDS)
+    parameter int AW = (WORDS <= 1) ? 1 : $clog2(WORDS)
 ) (
-    input  logic clk,
-    input  logic rst_n,
-    input  logic valid_i,
-    input  logic [1:0] op_i,
-    input  logic [AW-1:0] addr_i,
-    input  logic [31:0] data_i,
+    input logic clk,
+    input logic rst_n,
+    input logic valid_i,
+    input logic [1:0] op_i,
+    input logic [AW-1:0] addr_i,
+    input logic [31:0] data_i,
     output logic valid_o,
     output logic [31:0] data_o
 );
@@ -36,9 +36,7 @@ module cosmos_pim_scratchpad #(
             valid_o <= valid_i;
             if (valid_i) begin
                 case (op_i)
-                    OP_LOAD: begin
-                        data_o <= mem[addr_i];
-                    end
+                    OP_LOAD: data_o <= mem[addr_i];
                     OP_STORE: begin
                         mem[addr_i] <= data_i;
                         data_o <= data_i;
