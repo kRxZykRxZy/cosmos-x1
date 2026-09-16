@@ -2,11 +2,6 @@
 
 // Cosmos X1 v0.6
 // Cosmos Core integration wrapper.
-//
-// Integrates the 32x32 FP4 systolic array with the concrete architectural
-// memory hierarchy: 256 KiB core-local SRAM plus a 64 MiB Super-Cluster SRAM
-// access port. Memory blocks remain technology-independent RTL models until
-// physical SRAM macros are selected.
 module cosmos_core #(
     parameter int N = 32,
     parameter int CORE_SRAM_DEPTH = 8192,
@@ -17,17 +12,17 @@ module cosmos_core #(
     input  logic start_i,
     input  logic clear_acc_i,
     input  logic [N*4-1:0] a_in,
-    input  logic [N*4-1:0] b_in,
+    input logic [N*4-1:0] b_in,
 
     input  logic core_sram_rd_en_i,
-    input  logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i,
+    input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_rd_addr_i,
     output logic [255:0] core_sram_rd_data_o,
     output logic core_sram_rd_valid_o,
-    input  logic core_sram_wr_en_i,
+    input logic core_sram_wr_en_i,
     input logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_sram_wr_addr_i,
     input logic [255:0] core_sram_wr_data_i,
 
-    input  logic cluster_sram_rd_en_i,
+    input logic cluster_sram_rd_en_i,
     input logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_sram_rd_addr_i,
     output logic [255:0] cluster_sram_rd_data_o,
     output logic cluster_sram_rd_valid_o,
@@ -43,12 +38,9 @@ module cosmos_core #(
 );
 
     logic array_done;
+    logic [63:0] array_macs;
     logic [63:0] cycle_count;
-    logic [63:0] mac_count;
 
-    // The tile scheduler owns valid_i. Connecting start_i directly avoids
-    // introducing an unnecessary one-cycle bubble and makes the core wrapper
-    // a faithful interface to the systolic stream.
     wire array_valid = start_i;
 
     cosmos_memory_subsystem #(
@@ -83,7 +75,8 @@ module cosmos_core #(
         .b_in(b_in),
         .clear_acc_i(clear_acc_i),
         .c_out(c_out),
-        .valid_o(array_done)
+        .valid_o(array_done),
+        .macs_o(array_macs)
     );
 
     always_ff @(posedge clk) begin
@@ -91,7 +84,6 @@ module cosmos_core #(
             busy_o <= 1'b0;
             done_o <= 1'b0;
             cycle_count <= 64'd0;
-            mac_count <= 64'd0;
         end else begin
             done_o <= array_done;
 
@@ -100,15 +92,14 @@ module cosmos_core #(
             else if (array_done)
                 busy_o <= 1'b0;
 
-            if (busy_o)
+            // Count the cycle that launches the first valid wavefront as well
+            // as all subsequent busy/drain cycles.
+            if (start_i || busy_o)
                 cycle_count <= cycle_count + 64'd1;
-
-            if (start_i)
-                mac_count <= mac_count + N*N;
         end
     end
 
     assign cycles_o = cycle_count;
-    assign macs_o = mac_count;
+    assign macs_o = array_macs;
 
 endmodule
