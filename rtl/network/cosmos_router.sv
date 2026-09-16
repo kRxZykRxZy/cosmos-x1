@@ -7,18 +7,18 @@ module cosmos_router #(
     parameter int ADDR_W = 18,
     parameter int DATA_W = 64
 ) (
-    input  logic clk,
-    input  logic rst_n,
-    input  logic in_valid,
-    input  logic [ADDR_W-1:0] in_dst,
-    input  logic [ADDR_W-1:0] local_addr,
-    input  logic [DATA_W-1:0] in_data,
+    input logic clk,
+    input logic rst_n,
+    input logic in_valid,
+    input logic [ADDR_W-1:0] in_dst,
+    input logic [ADDR_W-1:0] local_addr,
+    input logic [DATA_W-1:0] in_data,
     output logic in_ready,
     output logic out_valid,
     output logic [1:0] out_dir,
     output logic [ADDR_W-1:0] out_dst,
     output logic [DATA_W-1:0] out_data,
-    input  logic out_ready
+    input logic out_ready
 );
 
     localparam logic [1:0] DIR_LOCAL = 2'd0;
@@ -29,21 +29,27 @@ module cosmos_router #(
     logic [ADDR_W-1:0] dst_q;
     logic [DATA_W-1:0] data_q;
     logic [1:0] dir_q;
+    logic [ADDR_W-1:0] route_dst;
 
     assign in_ready = !holding || out_ready;
     assign out_valid = holding;
     assign out_dst = dst_q;
     assign out_data = data_q;
-    assign out_dir = dir_q;
+
+    // While a packet is held, routing must remain tied to the held packet's
+    // destination rather than changing with a new live input destination.
+    assign route_dst = holding ? dst_q : in_dst;
 
     always_comb begin
-        if (in_dst == local_addr)
+        if (route_dst == local_addr)
             dir_q = DIR_LOCAL;
-        else if (in_dst > local_addr)
+        else if (route_dst > local_addr)
             dir_q = DIR_POS;
         else
             dir_q = DIR_NEG;
     end
+
+    assign out_dir = dir_q;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
