@@ -14,6 +14,8 @@ jobs:
           python-version: '3.x'
       - name: Run FP4 reference tests
         run: python sim/testbenches/test_fp4.py
+      - name: Run cycle-level reference tests
+        run: python sim/testbenches/test_systolic.py
       - name: Run performance model
         run: python sim/performance/cosmos_performance_model.py
 
@@ -27,10 +29,18 @@ jobs:
         run: verilator --lint-only --language 1800-2012 rtl/core/cosmos_mac.sv
       - name: Lint systolic array
         run: verilator --lint-only --language 1800-2012 rtl/systolic/cosmos_systolic_32x32.sv
+      - name: Lint core wrapper
+        run: verilator --lint-only --language 1800-2012 rtl/core/cosmos_core.sv rtl/memory/cosmos_memory_subsystem.sv rtl/memory/cosmos_core_sram.sv rtl/memory/cosmos_cluster_sram.sv rtl/systolic/cosmos_systolic_32x32.sv
+      - name: Lint FPGA top
+        run: verilator --lint-only --language 1800-2012 rtl/fpga/cosmos_fpga_top.sv rtl/core/cosmos_core.sv rtl/memory/cosmos_memory_subsystem.sv rtl/memory/cosmos_core_sram.sv rtl/memory/cosmos_cluster_sram.sv rtl/systolic/cosmos_systolic_32x32.sv
+      - name: Lint router
+        run: verilator --lint-only --language 1800-2012 rtl/network/cosmos_router.sv
       - name: Exhaustive MAC simulation
         run: verilator --binary --timing --top-module tb_cosmos_mac_exhaustive rtl/core/cosmos_mac.sv sim/testbenches/tb_cosmos_mac_exhaustive.sv && ./obj_dir/Vtb_cosmos_mac_exhaustive
       - name: Full 32x32 GEMM simulation
         run: verilator --binary --timing --top-module tb_systolic_gemm32 rtl/systolic/cosmos_systolic_32x32.sv sim/testbenches/tb_systolic_gemm32.sv && ./obj_dir/Vtb_systolic_gemm32
+      - name: N4 systolic regression
+        run: verilator --binary --timing --top-module tb_systolic_n4 rtl/systolic/cosmos_systolic_32x32.sv sim/testbenches/tb_systolic_n4.sv && ./obj_dir/Vtb_systolic_n4
       - name: End-to-end core simulation
         run: >-
           verilator --binary --timing --top-module tb_cosmos_core_gemm32
@@ -41,3 +51,13 @@ jobs:
           rtl/systolic/cosmos_systolic_32x32.sv
           sim/testbenches/tb_cosmos_core_gemm32.sv
           && ./obj_dir/Vtb_cosmos_core_gemm32
+      - name: Core performance regression
+        run: >-
+          verilator --binary --timing --top-module tb_core_perf
+          rtl/core/cosmos_core.sv
+          rtl/memory/cosmos_memory_subsystem.sv
+          rtl/memory/cosmos_core_sram.sv
+          rtl/memory/cosmos_cluster_sram.sv
+          rtl/systolic/cosmos_systolic_32x32.sv
+          sim/testbenches/tb_core_perf.sv
+          && ./obj_dir/Vtb_core_perf
