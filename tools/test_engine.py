@@ -30,8 +30,7 @@ class TUI:
         with self.lock:
             item.state=state
             if detail: item.detail=detail
-    def tick(self):
-        self.draw()
+    def tick(self): self.draw()
     def start_keys(self):
         if os.name != "nt": return
         try: import msvcrt
@@ -48,8 +47,7 @@ class TUI:
                         key=msvcrt.getwch()
                         if key=="H": self.index=max(0,self.index-1)
                         elif key=="P": self.index=min(max(0,len(self.items)-1),self.index+1)
-                    elif key=="\r":
-                        self.message="Selected: " + (self.selected().name if self.selected() else "none")
+                    elif key=="\r": self.message="Selected: " + (self.selected().name if self.selected() else "none")
                 time.sleep(.03)
         self.key_thread=threading.Thread(target=loop,daemon=True); self.key_thread.start()
     def _size(self):
@@ -99,14 +97,14 @@ def run_cmd(item,cmd,cwd=ROOT):
             while p.poll() is None:
                 item.elapsed=time.perf_counter()-item.started; ui.tick(); time.sleep(.15)
             ok=p.returncode==0
-    except FileNotFoundError as e:
-        log.write_text(str(e),encoding="utf-8"); ok=False
+    except (FileNotFoundError, TypeError) as e:
+        log.write_text(f"{type(e).__name__}: {e}\nCommand: {cmd!r}\n",encoding="utf-8"); ok=False
     item.elapsed=time.perf_counter()-item.started; ui.set(item,"pass" if ok else "fail",f"rc={0 if ok else 'nonzero'} in {item.elapsed:.1f}s"); return ok
 
 def build_and_run(top,sources,item):
     out=ROOT/"obj_dir"/("test_engine_"+top)
     if out.exists():shutil.rmtree(out)
-    cmd=[verilator,"--cc","--main","--exe","--timing","-Wall","-Wno-fatal","-j",str(JOBS),"-Irtl","-Irtl/core","-Irtl/memory","-Irtl/systolic","--top-module",top,"--Mdir",str(out)]+[str(ROOT/s) for s in sources]
+    cmd=[verilator(),"--cc","--main","--exe","--timing","-Wall","-Wno-fatal","-j",str(JOBS),"-Irtl","-Irtl/core","-Irtl/memory","-Irtl/systolic","--top-module",top,"--Mdir",str(out)]+[str(ROOT/s) for s in sources]
     if not run_cmd(item,cmd):return False
     if not run_cmd(item,[make(),"-C",str(out),"-f",f"V{top}.mk","-j",str(JOBS),f"CXX={gcc()}",f"LINK={gcc()}"]):return False
     return run_cmd(item,[str(out/f"V{top}.exe")])
@@ -131,7 +129,7 @@ def main():
             item=ui.add(name);ui.index=len(ui.items)-1;run_cmd(item,[sys.executable,script])
         lint=[("lint_mac",["rtl/core/cosmos_mac.sv"]),("lint_systolic",["rtl/systolic/cosmos_systolic_32x32.sv"]),("lint_core_wrapper",["rtl/core/cosmos_core.sv","rtl/memory/cosmos_memory_subsystem.sv","rtl/memory/cosmos_core_sram.sv","rtl/memory/cosmos_cluster_sram.sv","rtl/systolic/cosmos_systolic_32x32.sv"]),("lint_fpga_top",["rtl/fpga/cosmos_fpga_top.sv","rtl/core/cosmos_core.sv","rtl/memory/cosmos_memory_subsystem.sv","rtl/memory/cosmos_core_sram.sv","rtl/memory/cosmos_cluster_sram.sv","rtl/systolic/cosmos_systolic_32x32.sv"]),("lint_router",["rtl/network/cosmos_router.sv"]),("lint_system_scale",["rtl/system/cosmos_x1_system_scale.sv"])]
         for name,sources in lint:
-            item=ui.add(name);ui.index=len(ui.items)-1;run_cmd(item,[verilator,"--lint-only","--language","1800-2012","-Wall","-Wno-fatal","-Irtl","-Irtl/core","-Irtl/memory","-Irtl/systolic"]+[str(ROOT/s) for s in sources])
+            item=ui.add(name);ui.index=len(ui.items)-1;run_cmd(item,[verilator(),"--lint-only","--language","1800-2012","-Wall","-Wno-fatal","-Irtl","-Irtl/core","-Irtl/memory","-Irtl/systolic"]+[str(ROOT/s) for s in sources])
         core=["rtl/core/cosmos_core.sv","rtl/memory/cosmos_memory_subsystem.sv","rtl/memory/cosmos_core_sram.sv","rtl/memory/cosmos_cluster_sram.sv","rtl/systolic/cosmos_systolic_32x32.sv"]
         tests=[("tb_cosmos_mac",["rtl/core/cosmos_mac.sv","sim/testbenches/tb_cosmos_mac.sv"]),("tb_cosmos_mac_exhaustive",["rtl/core/cosmos_mac.sv","sim/testbenches/tb_cosmos_mac_exhaustive.sv"]),("tb_systolic_n4",["rtl/systolic/cosmos_systolic_32x32.sv","sim/testbenches/tb_systolic_n4.sv"]),("tb_systolic_gemm32",["rtl/systolic/cosmos_systolic_32x32.sv","sim/testbenches/tb_systolic_gemm32.sv"]),("tb_memory_subsystem",["rtl/memory/cosmos_memory_subsystem.sv","rtl/memory/cosmos_core_sram.sv","rtl/memory/cosmos_cluster_sram.sv","sim/testbenches/tb_memory_subsystem.sv"]),("tb_cosmos_core",core+["rtl/tb/tb_cosmos_core.sv"]),("tb_cosmos_core_gemm32",core+["sim/testbenches/tb_cosmos_core_gemm32.sv"]),("tb_core_perf",core+["sim/testbenches/tb_core_perf.sv"]),("tb_cluster_scale",["sim/testbenches/tb_cluster_scale.sv"]),("tb_cosmos_peak_perf",["sim/testbenches/tb_cosmos_peak_perf.sv"]),("tb_cosmos_system_scale",["rtl/system/cosmos_x1_system_scale.sv","sim/testbenches/tb_cosmos_system_scale.sv"])]
         discovered=discover_tb_names(); mapped={n for n,_ in tests}; cov=ui.add("testbench_coverage_map");ui.index=len(ui.items)-1
