@@ -14,7 +14,8 @@ module cosmos_systolic_32x32 #(
     input  logic [N*4-1:0] b_in,
     input  logic clear_acc_i,
     output logic [N*N*32-1:0] c_out,
-    output logic valid_o
+    output logic valid_o,
+    output logic [63:0] macs_o
 );
 
     logic [3:0] a_pipe [0:N-1][0:N-1];
@@ -22,8 +23,10 @@ module cosmos_systolic_32x32 #(
     logic a_valid_pipe [0:N-1][0:N-1];
     logic b_valid_pipe [0:N-1][0:N-1];
     logic signed [31:0] acc [0:N-1][0:N-1];
-
-    integer drain_count;
+    logic [63:0] mac_count;
+    integer mr, mc;
+    integer macs_this_cycle;
+    logic final_pe_valid;
     logic stream_seen;
 
     // The FP4 E2M1 magnitudes used by the architectural q2 model are
@@ -51,8 +54,6 @@ module cosmos_systolic_32x32 #(
             if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000))
                 fp4_mul_q2 = 16'sd0;
             else begin
-                // Explicitly widen operands before multiplication so the
-                // 12*12=144 maximum product cannot wrap in an 8-bit result.
                 p = $signed(a_mag) * $signed(b_mag);
                 fp4_mul_q2 = (a[3] ^ b[3]) ? -p : p;
             end
@@ -66,6 +67,15 @@ module cosmos_systolic_32x32 #(
             fp4_mul_q2_ext = {{16{p[15]}}, p};
         end
     endfunction
+
+    always_comb begin
+        macs_this_cycle = 0;
+        for (mr = 0; mr < N; mr = mr + 1)
+            for (mc = 0; mc < N; mc = mc + 1)
+                if (a_valid_pipe[mr][mc] && b_valid_pipe[mr][mc])
+                    macs_this_cycle = macs_this_cycle + 1;
+        final_pe_valid = a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1];
+    end
 
     genvar r, c;
     generate
@@ -105,35 +115,33 @@ module cosmos_systolic_32x32 #(
         end
     endgenerate
 
-    // The completion block samples the PE valid registers from before the
-    // current edge. The final wavefront becomes observable after it reaches
-    // the bottom-right PE.
+    // A full 2N-1-cycle launch has N consecutive valid tokens at the
+    // bottom-right PE. Completion is asserted on the first cycle after that
+    // final token disappears, ensuring the final accumulator update is visible.
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            drain_count <= 0;
             stream_seen <= 1'b0;
             valid_o <= 1'b0;
+            mac_count <= 64'd0;
         end else if (clear_acc_i) begin
-            drain_count <= 0;
             stream_seen <= 1'b0;
             valid_o <= 1'b0;
+            mac_count <= 64'd0;
         end else begin
             valid_o <= 1'b0;
 
             if (valid_i) begin
                 stream_seen <= 1'b1;
-                drain_count <= 0;
-            end else if (stream_seen) begin
-                if (a_valid_pipe[N-1][N-1] && b_valid_pipe[N-1][N-1] &&
-                    (drain_count == N-1)) begin
-                    valid_o <= 1'b1;
-                    stream_seen <= 1'b0;
-                end else if (drain_count < N) begin
-                    drain_count <= drain_count + 1;
-                end
+            end else if (stream_seen && !final_pe_valid) begin
+                valid_o <= 1'b1;
+                stream_seen <= 1'b0;
             end
+
+            mac_count <= mac_count + 64'(macs_this_cycle);
         end
     end
+
+    assign macs_o = mac_count;
 
     integer ro, co;
     always_comb begin
