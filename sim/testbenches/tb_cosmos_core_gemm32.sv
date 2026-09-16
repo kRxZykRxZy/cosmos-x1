@@ -11,7 +11,6 @@ module tb_cosmos_core_gemm32;
     logic clear_acc_i = 1'b0;
     logic [N*4-1:0] a_in = '0;
     logic [N*4-1:0] b_in = '0;
-
     logic core_rd_en = 1'b0;
     logic [$clog2(CORE_DEPTH)-1:0] core_rd_addr = '0;
     logic [255:0] core_rd_data;
@@ -19,7 +18,6 @@ module tb_cosmos_core_gemm32;
     logic core_wr_en = 1'b0;
     logic [$clog2(CORE_DEPTH)-1:0] core_wr_addr = '0;
     logic [255:0] core_wr_data = '0;
-
     logic cluster_rd_en = 1'b0;
     logic [$clog2(CLUSTER_DEPTH)-1:0] cluster_rd_addr = '0;
     logic [255:0] cluster_rd_data;
@@ -27,13 +25,11 @@ module tb_cosmos_core_gemm32;
     logic cluster_wr_en = 1'b0;
     logic [$clog2(CLUSTER_DEPTH)-1:0] cluster_wr_addr = '0;
     logic [255:0] cluster_wr_data = '0;
-
     logic busy_o;
     logic done_o;
     logic [63:0] cycles_o;
     logic [63:0] macs_o;
     logic [N*N*32-1:0] c_out;
-
     logic [3:0] A [0:N-1][0:N-1];
     logic [3:0] B [0:N-1][0:N-1];
     integer expected [0:N-1][0:N-1];
@@ -88,7 +84,6 @@ module tb_cosmos_core_gemm32;
     integer r, c, k, t, got, wait_cycles;
 
     initial begin
-        // Initialize a deterministic non-uniform GEMM and independent reference.
         for (r = 0; r < N; r = r + 1)
             for (c = 0; c < N; c = c + 1) begin
                 A[r][c] = pattern_fp4(r + 3*c);
@@ -136,13 +131,11 @@ module tb_cosmos_core_gemm32;
         @(negedge clk);
         cluster_rd_en = 1'b0;
 
-        // Clear accumulators.
         clear_acc_i = 1'b1;
         @(posedge clk);
         @(negedge clk);
         clear_acc_i = 1'b0;
 
-        // Launch the full wavefront through the integrated core.
         for (t = 0; t < (2*N-1); t = t + 1) begin
             a_in = '0;
             b_in = '0;
@@ -176,8 +169,8 @@ module tb_cosmos_core_gemm32;
                     $fatal(1, "Integrated GEMM mismatch C[%0d][%0d]: got=%0d expected=%0d", r, c, got, expected[r][c]);
             end
 
-        if (macs_o < N*N*(2*N-1))
-            $fatal(1, "MAC counter did not record launched tile cycles: %0d", macs_o);
+        if (macs_o !== N*N*N)
+            $fatal(1, "MAC counter mismatch: got=%0d expected=%0d", macs_o, N*N*N);
 
         $display("COSMOS_CORE_END_TO_END_PASS: SRAM + 32x32 GEMM");
         $display("COSMOS_CORE_MAC_COUNTER: %0d", macs_o);
