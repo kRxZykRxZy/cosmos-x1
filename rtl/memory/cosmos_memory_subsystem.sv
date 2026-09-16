@@ -7,58 +7,52 @@ module cosmos_memory_subsystem #(
     parameter int ADDR_W = 32,
     parameter int DATA_W = 256,
     parameter int CORE_SRAM_DEPTH = 8192,
-    parameter int CLUSTER_SRAM_DEPTH = 262144
+    parameter int CLUSTER_SRAM_DEPTH = 262144,
+    parameter int CORE_ADDR_W = (CORE_SRAM_DEPTH <= 1) ? 1 : $clog2(CORE_SRAM_DEPTH),
+    parameter int CLUSTER_ADDR_W = (CLUSTER_SRAM_DEPTH <= 1) ? 1 : $clog2(CLUSTER_SRAM_DEPTH)
 ) (
-    input  logic                  clk,
-    input  logic                  rst_n,
+    input logic clk,
+    input logic rst_n,
 
-    input  logic                  core_rd_en,
-    input  logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_rd_addr,
-    output logic [DATA_W-1:0]     core_rd_data,
-    output logic                  core_rd_valid,
+    input logic core_rd_en,
+    input logic [CORE_ADDR_W-1:0] core_rd_addr,
+    output logic [DATA_W-1:0] core_rd_data,
+    output logic core_rd_valid,
 
-    input  logic                  core_wr_en,
-    input  logic [$clog2(CORE_SRAM_DEPTH)-1:0] core_wr_addr,
-    input  logic [DATA_W-1:0]     core_wr_data,
+    input logic core_wr_en,
+    input logic [CORE_ADDR_W-1:0] core_wr_addr,
+    input logic [DATA_W-1:0] core_wr_data,
 
-    input  logic                  cluster_rd_en,
-    input  logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_rd_addr,
-    output logic [DATA_W-1:0]     cluster_rd_data,
-    output logic                  cluster_rd_valid,
+    input logic cluster_rd_en,
+    input logic [CLUSTER_ADDR_W-1:0] cluster_rd_addr,
+    output logic [DATA_W-1:0] cluster_rd_data,
+    output logic cluster_rd_valid,
 
-    input  logic                  cluster_wr_en,
-    input  logic [$clog2(CLUSTER_SRAM_DEPTH)-1:0] cluster_wr_addr,
-    input  logic [DATA_W-1:0]     cluster_wr_data
+    input logic cluster_wr_en,
+    input logic [CLUSTER_ADDR_W-1:0] cluster_wr_addr,
+    input logic [DATA_W-1:0] cluster_wr_data
 );
 
     cosmos_core_sram #(
         .DATA_W(DATA_W),
-        .DEPTH(CORE_SRAM_DEPTH)
+        .DEPTH(CORE_SRAM_DEPTH),
+        .ADDR_W(CORE_ADDR_W)
     ) u_core_sram (
-        .clk(clk),
-        .rst_n(rst_n),
-        .rd_en(core_rd_en),
-        .rd_addr(core_rd_addr),
-        .rd_data(core_rd_data),
-        .rd_valid(core_rd_valid),
-        .wr_en(core_wr_en),
-        .wr_addr(core_wr_addr),
-        .wr_data(core_wr_data)
+        .clk(clk), .rst_n(rst_n),
+        .rd_en(core_rd_en), .rd_addr(core_rd_addr),
+        .rd_data(core_rd_data), .rd_valid(core_rd_valid),
+        .wr_en(core_wr_en), .wr_addr(core_wr_addr), .wr_data(core_wr_data)
     );
 
     cosmos_cluster_sram #(
         .DATA_W(DATA_W),
-        .DEPTH(CLUSTER_SRAM_DEPTH)
+        .DEPTH(CLUSTER_SRAM_DEPTH),
+        .ADDR_W(CLUSTER_ADDR_W)
     ) u_cluster_sram (
-        .clk(clk),
-        .rst_n(rst_n),
-        .rd_en(cluster_rd_en),
-        .rd_addr(cluster_rd_addr),
-        .rd_data(cluster_rd_data),
-        .rd_valid(cluster_rd_valid),
-        .wr_en(cluster_wr_en),
-        .wr_addr(cluster_wr_addr),
-        .wr_data(cluster_wr_data)
+        .clk(clk), .rst_n(rst_n),
+        .rd_en(cluster_rd_en), .rd_addr(cluster_rd_addr),
+        .rd_data(cluster_rd_data), .rd_valid(cluster_rd_valid),
+        .wr_en(cluster_wr_en), .wr_addr(cluster_wr_addr), .wr_data(cluster_wr_data)
     );
 
     // DMA and HBM interfaces are intentionally exposed as separate blocks.
