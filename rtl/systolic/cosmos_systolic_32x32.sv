@@ -26,24 +26,29 @@ module cosmos_systolic_32x32 #(
     integer drain_count;
     logic stream_seen;
 
-    function automatic signed [5:0] fp4_mag_half(input logic [2:0] mag);
+    // The FP4 E2M1 magnitudes used by the architectural q2 model are
+    // {0,1,2,3,4,6,8,12}. Six signed bits are not sufficient for the
+    // intermediate product: 8*8=64, 12*12=144. The previous 6-bit
+    // implementation truncated these products before they reached the
+    // 32-bit accumulator, which caused the observed GEMM mismatches.
+    function automatic signed [7:0] fp4_mag_half(input logic [2:0] mag);
         case (mag)
-            3'b000: fp4_mag_half = 6'sd0;
-            3'b001: fp4_mag_half = 6'sd1;
-            3'b010: fp4_mag_half = 6'sd2;
-            3'b011: fp4_mag_half = 6'sd3;
-            3'b100: fp4_mag_half = 6'sd4;
-            3'b101: fp4_mag_half = 6'sd6;
-            3'b110: fp4_mag_half = 6'sd8;
-            default: fp4_mag_half = 6'sd12;
+            3'b000: fp4_mag_half = 8'sd0;
+            3'b001: fp4_mag_half = 8'sd1;
+            3'b010: fp4_mag_half = 8'sd2;
+            3'b011: fp4_mag_half = 8'sd3;
+            3'b100: fp4_mag_half = 8'sd4;
+            3'b101: fp4_mag_half = 8'sd6;
+            3'b110: fp4_mag_half = 8'sd8;
+            default: fp4_mag_half = 8'sd12;
         endcase
     endfunction
 
-    function automatic signed [11:0] fp4_mul_q2(input logic [3:0] a, input logic [3:0] b);
-        logic signed [11:0] p;
+    function automatic signed [15:0] fp4_mul_q2(input logic [3:0] a, input logic [3:0] b);
+        logic signed [15:0] p;
         begin
             if ((a[2:0] == 3'b000) || (b[2:0] == 3'b000))
-                fp4_mul_q2 = 12'sd0;
+                fp4_mul_q2 = 16'sd0;
             else begin
                 p = fp4_mag_half(a[2:0]) * fp4_mag_half(b[2:0]);
                 fp4_mul_q2 = (a[3] ^ b[3]) ? -p : p;
@@ -52,10 +57,10 @@ module cosmos_systolic_32x32 #(
     endfunction
 
     function automatic signed [31:0] fp4_mul_q2_ext(input logic [3:0] a, input logic [3:0] b);
-        logic signed [11:0] p;
+        logic signed [15:0] p;
         begin
             p = fp4_mul_q2(a, b);
-            fp4_mul_q2_ext = {{20{p[11]}}, p};
+            fp4_mul_q2_ext = {{16{p[15]}}, p};
         end
     endfunction
 
