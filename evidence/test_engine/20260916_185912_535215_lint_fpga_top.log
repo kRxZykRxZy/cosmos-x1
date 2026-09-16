@@ -1,0 +1,33 @@
+COMMAND: C:\Users\ymonz\Downloads\verilator-windows-windows_amd64-5.052.tar\verilator-windows-windows_amd64-5.052\bin\verilator.EXE --lint-only --language 1800-2012 -Wall -Wno-fatal -Irtl -Irtl/core -Irtl/memory -Irtl/systolic C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv C:\Users\ymonz\cosmos-x1\rtl\core\cosmos_core.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_memory_subsystem.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_core_sram.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_cluster_sram.sv C:\Users\ymonz\cosmos-x1\rtl\systolic\cosmos_systolic_32x32.sv
+
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv:21:24: Signal is not used: 'c_out'
+                                                                                 : ... note: In instance 'cosmos_fpga_top'
+   21 |     logic [N*N*32-1:0] c_out;
+      |                        ^~~~~
+                       ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.052
+                       ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv:22:19: Signal is not used: 'core_rd_data'
+                                                                                 : ... note: In instance 'cosmos_fpga_top'
+   22 |     logic [255:0] core_rd_data;
+      |                   ^~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv:23:11: Signal is not used: 'core_rd_valid'
+                                                                                 : ... note: In instance 'cosmos_fpga_top'
+   23 |     logic core_rd_valid;
+      |           ^~~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv:24:19: Signal is not used: 'cluster_rd_data'
+                                                                                 : ... note: In instance 'cosmos_fpga_top'
+   24 |     logic [255:0] cluster_rd_data;
+      |                   ^~~~~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\rtl\fpga\cosmos_fpga_top.sv:25:11: Signal is not used: 'cluster_rd_valid'
+                                                                                 : ... note: In instance 'cosmos_fpga_top'
+   25 |     logic cluster_rd_valid;
+      |           ^~~~~~~~~~~~~~~~
+%Warning-UNUSEDPARAM: C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_memory_subsystem.sv:7:19: Parameter is not used: 'ADDR_W'
+                                                                                         : ... note: In instance 'cosmos_fpga_top.u_core.u_memory'
+    7 |     parameter int ADDR_W = 32,
+      |                   ^~~~~~
+                      ... For warning description see https://verilator.org/warn/UNUSEDPARAM?v=5.052
+                      ... Use "/* verilator lint_off UNUSEDPARAM */" and lint_on around source to disable this message.
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev v5.052-61-g983a06a16 (mod)
+- Verilator: Built from 0.191 MB sources in 7 modules, into 0.196 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.106 s (elab=0.018, cvt=0.045, bld=0.000); cpu 0.000 s on 1 threads; allocated 16.961 MB

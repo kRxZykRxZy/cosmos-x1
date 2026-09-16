@@ -11,4 +11,3 @@ build/
 # Simulation generated files
 *.vcd
 *.fst
-*.log

@@ -1,0 +1,9 @@
+%Warning-WIDTHCONCAT: C:\Users\ymonz\cosmos-x1\rtl\systolic\cosmos_systolic_32x32.sv:148:17: Replication of more that --replication-limit 8192 is suspect: 32768
+                                                                                           : ... note: In instance 'cosmos_systolic_32x32'
+  148 |         c_out = '0;
+      |                 ^~
+                      ... For warning description see https://verilator.org/warn/WIDTHCONCAT?v=5.052
+                      ... Use "/* verilator lint_off WIDTHCONCAT */" and lint_on around source to disable this message.
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev v5.052-61-g983a06a16 (mod)
+- Verilator: Built from 0.047 MB sources in 2 modules, into 9.398 MB in 17 C++ files needing 0.000 MB
+- Verilator: Walltime 6.474 s (elab=0.867, cvt=4.555, bld=0.000); cpu 0.000 s on 1 threads; allocated 182.219 MB

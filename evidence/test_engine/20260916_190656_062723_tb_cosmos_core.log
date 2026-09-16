@@ -1,0 +1,7 @@
+COMMAND: C:\Users\ymonz\cosmos-x1\obj_dir\test_engine_tb_cosmos_core\Vtb_cosmos_core.exe
+
+COSMOS_CORE_SMOKE_PASS cycles=3 macs=32
+- C:\Users\ymonz\cosmos-x1\rtl\tb\tb_cosmos_core.sv:87: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 466ns; walltime 0.005 s; speed 93.109 us/s
+- Verilator: cpu 0.000 s on 1 threads; allocated 5 MB

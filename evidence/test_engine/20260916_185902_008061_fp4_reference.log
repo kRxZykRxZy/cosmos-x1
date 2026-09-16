@@ -1,0 +1,8 @@
+COMMAND: C:\Users\ymonz\AppData\Local\Python\pythoncore-3.14-64\python.exe sim/testbenches/test_fp4.py
+
+PASS test_codebook
+PASS test_half_units
+PASS test_products
+PASS test_mac
+PASS test_nearest_encoding
+PASS 5 FP4 tests

@@ -1,0 +1,4 @@
+PASS test_2x2_golden
+PASS test_decode_round_trip_examples
+PASS test_identity_like
+PASS test_zero_matrix

@@ -1,0 +1,15 @@
+%Warning-WIDTHCONCAT: C:\Users\ymonz\cosmos-x1\rtl\systolic\cosmos_systolic_32x32.sv:148:17: Replication of more that --replication-limit 8192 is suspect: 32768
+                                                                                           : ... note: In instance 'cosmos_core.u_systolic'
+  148 |         c_out = '0;
+      |                 ^~
+                      ... For warning description see https://verilator.org/warn/WIDTHCONCAT?v=5.052
+                      ... Use "/* verilator lint_off WIDTHCONCAT */" and lint_on around source to disable this message.
+%Warning-UNUSEDPARAM: C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_memory_subsystem.sv:7:19: Parameter is not used: 'ADDR_W'
+                                                                                         : ... note: In instance 'cosmos_core.u_memory'
+    7 |     parameter int ADDR_W = 32,
+      |                   ^~~~~~
+                      ... For warning description see https://verilator.org/warn/UNUSEDPARAM?v=5.052
+                      ... Use "/* verilator lint_off UNUSEDPARAM */" and lint_on around source to disable this message.
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev v5.052-61-g983a06a16 (mod)
+- Verilator: Built from 0.159 MB sources in 6 modules, into 10.122 MB in 17 C++ files needing 0.000 MB
+- Verilator: Walltime 5.014 s (elab=0.676, cvt=3.787, bld=0.000); cpu 4.516 s on 1 threads; allocated 183.273 MB

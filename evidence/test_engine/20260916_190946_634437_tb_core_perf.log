@@ -1,0 +1,50 @@
+COMMAND: C:\Users\ymonz\Downloads\verilator-windows-windows_amd64-5.052.tar\verilator-windows-windows_amd64-5.052\bin\verilator.EXE --cc --main --exe --timing -Wall -Wno-fatal -j 4 -Irtl -Irtl/core -Irtl/memory -Irtl/systolic --top-module tb_core_perf --Mdir C:\Users\ymonz\cosmos-x1\obj_dir\test_engine_tb_core_perf C:\Users\ymonz\cosmos-x1\rtl\core\cosmos_core.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_memory_subsystem.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_core_sram.sv C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_cluster_sram.sv C:\Users\ymonz\cosmos-x1\rtl\systolic\cosmos_systolic_32x32.sv C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv
+
+%Warning-WIDTHCONCAT: C:\Users\ymonz\cosmos-x1\rtl\systolic\cosmos_systolic_32x32.sv:148:17: Replication of more that --replication-limit 8192 is suspect: 32768
+                                                                                           : ... note: In instance 'tb_core_perf.dut.u_systolic'
+  148 |         c_out = '0;
+      |                 ^~
+                      ... For warning description see https://verilator.org/warn/WIDTHCONCAT?v=5.052
+                      ... Use "/* verilator lint_off WIDTHCONCAT */" and lint_on around source to disable this message.
+%Warning-PROCASSINIT: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:13:17: Procedural assignment to declaration with initial value: 'clk'
+                                                                                    : ... note: In instance 'tb_core_perf'
+                                                                                    : ... Location of variable initialization
+   13 |     logic clk = 1'b0;
+      |                 ^~~~
+                      C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:40:18: ... Location of variable process write
+                                                                                    : ... Perhaps should initialize instead using a reset in this process
+   40 |     always #0.25 clk = ~clk;
+      |                  ^~~
+                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052
+                      ... Use "/* verilator lint_off PROCASSINIT */" and lint_on around source to disable this message.
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:21:19: Signal is not used: 'core_sram_rd_data_o'
+                                                                                     : ... note: In instance 'tb_core_perf'
+   21 |     logic [255:0] core_sram_rd_data_o;
+      |                   ^~~~~~~~~~~~~~~~~~~
+                       ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.052
+                       ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:22:11: Signal is not used: 'core_sram_rd_valid_o'
+                                                                                     : ... note: In instance 'tb_core_perf'
+   22 |     logic core_sram_rd_valid_o;
+      |           ^~~~~~~~~~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:28:19: Signal is not used: 'cluster_sram_rd_data_o'
+                                                                                     : ... note: In instance 'tb_core_perf'
+   28 |     logic [255:0] cluster_sram_rd_data_o;
+      |                   ^~~~~~~~~~~~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:29:11: Signal is not used: 'cluster_sram_rd_valid_o'
+                                                                                     : ... note: In instance 'tb_core_perf'
+   29 |     logic cluster_sram_rd_valid_o;
+      |           ^~~~~~~~~~~~~~~~~~~~~~~
+%Warning-UNUSEDSIGNAL: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_core_perf.sv:33:11: Signal is not used: 'busy_o'
+                                                                                     : ... note: In instance 'tb_core_perf'
+   33 |     logic busy_o;
+      |           ^~~~~~
+%Warning-UNUSEDPARAM: C:\Users\ymonz\cosmos-x1\rtl\memory\cosmos_memory_subsystem.sv:7:19: Parameter is not used: 'ADDR_W'
+                                                                                         : ... note: In instance 'tb_core_perf.dut.u_memory'
+    7 |     parameter int ADDR_W = 32,
+      |                   ^~~~~~
+                      ... For warning description see https://verilator.org/warn/UNUSEDPARAM?v=5.052
+                      ... Use "/* verilator lint_off UNUSEDPARAM */" and lint_on around source to disable this message.
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev v5.052-61-g983a06a16 (mod)
+- Verilator: Built from 0.201 MB sources in 7 modules, into 16.372 MB in 24 C++ files needing 0.016 MB
+- Verilator: Walltime 8.111 s (elab=0.644, cvt=6.451, bld=0.000); cpu 0.000 s on 4 threads; allocated 203.203 MB

@@ -1,0 +1,5 @@
+COMMAND: C:\Users\ymonz\cosmos-x1\obj_dir\test_engine_tb_cosmos_core_gemm32\Vtb_cosmos_core_gemm32.exe
+
+[1055000] %Fatal: tb_cosmos_core_gemm32.sv:169: Assertion failed in tb_cosmos_core_gemm32: Integrated GEMM mismatch C[0][0]: got=598 expected=600
+%Error: C:\Users\ymonz\cosmos-x1\sim\testbenches\tb_cosmos_core_gemm32.sv:169: Verilog $stop
+Aborting...

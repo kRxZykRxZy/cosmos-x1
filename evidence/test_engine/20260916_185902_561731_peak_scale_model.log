@@ -1,0 +1,36 @@
+COMMAND: C:\Users\ymonz\AppData\Local\Python\pythoncore-3.14-64\python.exe tools/cosmos_x1_scale.py
+
+COSMOS_X1_SCALE_PASS
+{
+  "host": "Windows-10-10.0.19045-SP0",
+  "python": "3.14.3",
+  "cpu_count": 4,
+  "architectural_target": {
+    "clusters": 32,
+    "cores_per_cluster": 8192,
+    "total_cores": 262144,
+    "mac_pes_per_core": 1024,
+    "total_mac_pes": 268435456,
+    "frequency_hz_target": 2000000000,
+    "clock_period_ps": 500.0,
+    "macs_per_cycle": 268435456,
+    "ops_per_cycle": 536870912,
+    "peak_ops_per_second": 1073741824000000000,
+    "peak_eflops": 1.073741824
+  },
+  "host_measured_software_kernel": {
+    "matrix_n": 64,
+    "repeats": 2,
+    "measured_seconds": 0.06581590000041615,
+    "measured_macs": 524288,
+    "measured_ops": 1048576,
+    "measured_gops": 0.015931955651952948,
+    "checksum": 29491200
+  },
+  "measurement_notes": [
+    "Architectural peak is calculated from target parameters, not measured silicon throughput.",
+    "2 GHz is a clock target; synthesis and static timing analysis are required for physical proof.",
+    "262,144 is the logical architectural core count; this script does not instantiate 262,144 RTL cores.",
+    "The host Python GEMM number is an actual wall-clock software measurement and is not an EFLOPS claim."
+  ]
+}

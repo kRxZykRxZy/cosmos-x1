@@ -1,0 +1,6 @@
+PASS test_codebook
+PASS test_half_units
+PASS test_products
+PASS test_mac
+PASS test_nearest_encoding
+PASS 5 FP4 tests

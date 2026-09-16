@@ -1,0 +1,18 @@
+COMMAND: C:\Users\ymonz\AppData\Local\Python\pythoncore-3.14-64\python.exe sim/performance/cosmos_performance_model.py
+
+COSMOS X1 PERFORMANCE MODEL
+status=MODELLED/CALCULATED (not silicon measurement)
+cores=262144
+macs_per_core=1024
+frequency_hz=2000000000
+one_tile_macs=32768
+one_tile_ops=65536
+one_tile_cycles=94
+one_tile_effective_ops_s=1.394383e+12
+ideal_core_tops=4.096000
+ideal_chip_pflops=1073.741824
+ideal_chip_eflops=1.073741824
+utilization=1.0 sustained_pflops=1073.741824 sustained_eflops=1.073741824
+utilization=0.9 sustained_pflops=966.367642 sustained_eflops=0.966367642
+utilization=0.8 sustained_pflops=858.993459 sustained_eflops=0.858993459
+utilization=0.5 sustained_pflops=536.870912 sustained_eflops=0.536870912
