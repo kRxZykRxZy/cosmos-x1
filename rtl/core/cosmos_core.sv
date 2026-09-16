@@ -17,14 +17,14 @@ module cosmos_core #(
     input  logic [N*4-1:0] b_in,
 
     input  logic core_sram_rd_en_i,
-    input logic [CORE_ADDR_W-1:0] core_sram_rd_addr_i,
+    input  logic [CORE_ADDR_W-1:0] core_sram_rd_addr_i,
     output logic [255:0] core_sram_rd_data_o,
     output logic core_sram_rd_valid_o,
-    input logic core_sram_wr_en_i,
+    input  logic core_sram_wr_en_i,
     input logic [CORE_ADDR_W-1:0] core_sram_wr_addr_i,
     input logic [255:0] core_sram_wr_data_i,
 
-    input logic cluster_sram_rd_en_i,
+    input  logic cluster_sram_rd_en_i,
     input logic [CLUSTER_ADDR_W-1:0] cluster_sram_rd_addr_i,
     output logic [255:0] cluster_sram_rd_data_o,
     output logic cluster_sram_rd_valid_o,
@@ -88,8 +88,19 @@ module cosmos_core #(
             busy_o <= 1'b0;
             done_o <= 1'b0;
             cycle_count <= 64'd0;
+        end else if (clear_acc_i) begin
+            // A new accumulation starts with a clean completion state.
+            busy_o <= 1'b0;
+            done_o <= 1'b0;
+            cycle_count <= 64'd0;
         end else begin
-            done_o <= array_done;
+            // Keep completion asserted until the next operation/clear. This
+            // makes the completion contract level-sensitive and prevents a
+            // one-cycle pulse from being lost by a consumer at a clock edge.
+            if (array_done)
+                done_o <= 1'b1;
+            else if (start_i)
+                done_o <= 1'b0;
 
             if (start_i)
                 busy_o <= 1'b1;
